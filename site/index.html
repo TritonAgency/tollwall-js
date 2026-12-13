@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<title>TollWall web SDK · js.tollwall.com</title>
+<meta name="description" content="The TollWall web SDK: paywalls and entitlements for websites and no-code site builders. One script tag.">
+</head>
+<body>
+<div class="sheet">
+  <header class="top">
+    <a class="brand" href="/" aria-label="TollWall web SDK"><svg viewBox="0 0 34 34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="13" height="6" rx="1.5" fill="#FF6B35"/><rect x="18" y="6" width="14" height="6" rx="1.5" fill="#FFD447"/><rect x="2" y="15" width="8" height="6" rx="1.5" fill="#2ED3A6"/><rect x="24" y="15" width="8" height="6" rx="1.5" fill="#FF6B35"/><rect x="2" y="24" width="14" height="6" rx="1.5" fill="#FFD447"/><rect x="19" y="24" width="13" height="6" rx="1.5" fill="#2ED3A6"/><path d="M12 21.5 22.5 14" stroke-width="4.4" stroke-linecap="round"/><path d="M12 21.5 22.5 14" stroke="#FF6B35" stroke-width="2.4" stroke-linecap="round"/></svg><span>Toll<span class="wall">Wall</span></span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="https://tollwall.com/docs">Docs</a>
+      <a href="/demo">Demo</a>
+      <a class="opt" href="https://github.com/TritonAgency/tollwall-js">GitHub</a>
+    </nav>
+  </header>
+  <hr class="rule">
+
+  <section class="hero">
+    <p class="label"><b>Web SDK</b> · v__VERSION__ · MIT</p>
+    <h1>One script tag. Your site has a <mark>paywall</mark>.</h1>
+    <p class="lede">This host serves the TollWall web SDK. Drop it into any site, Webflow, Framer, Softr and Carrd included, mark what is paid, and TollWall decides who gets through.</p>
+    <div class="row">
+      <a class="btn primary" href="/demo">Try the live demo</a>
+      <a class="btn" href="https://tollwall.com/docs">Read the docs</a>
+    </div>
+  </section>
+  <hr class="rule">
+
+  <section class="install">
+    <p class="label">Sheet 1 / Install</p>
+    <h2>Paste this before <code>&lt;/body&gt;</code></h2>
+    <div class="codeblock">
+      <div class="label"><span>HTML</span><span>latest v1</span></div>
+<pre>&lt;script src="https://js.tollwall.com/v1/tollwall.js"
+        data-api-key="<span class="hl">tw_pk_live_…</span>" defer&gt;&lt;/script&gt;
+
+<span class="dim">&lt;!-- Gate any button or link. No code. --&gt;</span>
+&lt;a href="/export.pdf" <span class="ok">data-tollwall-placement="export"</span>&gt;Export&lt;/a&gt;
+
+<span class="dim">&lt;!-- Show or hide blocks by entitlement. --&gt;</span>
+&lt;div <span class="ok">data-tollwall-show-if="pro"</span>&gt;Thanks for subscribing.&lt;/div&gt;</pre>
+    </div>
+    <div class="codeblock">
+      <div class="label"><span>HTML</span><span>pinned v__VERSION__ with SRI</span></div>
+<pre>&lt;script src="https://js.tollwall.com/v/__VERSION__/tollwall.js"
+        integrity="__SRI__"
+        crossorigin="anonymous" data-api-key="<span class="hl">tw_pk_live_…</span>" defer&gt;&lt;/script&gt;</pre>
+    </div>
+  </section>
+  <hr class="rule">
+
+  <section class="install">
+    <p class="label">Sheet 2 / Where next</p>
+    <div class="links">
+      <a class="card" href="https://tollwall.com/docs">
+        <span class="chip tilt">Docs</span>
+        <h3>Guides and reference</h3>
+        <p>Placements, paywalls, entitlements and every SDK call.</p>
+      </a>
+      <a class="card" href="/demo">
+        <span class="chip mint tilt">Demo</span>
+        <h3>See it work</h3>
+        <p>Five articles, two free. Buy with a test purchase: no card, no charge.</p>
+      </a>
+      <a class="card" href="https://github.com/TritonAgency/tollwall-js">
+        <span class="chip tangerine tilt">Source</span>
+        <h3>Open source, MIT</h3>
+        <p>Zero dependencies, under 12 kB gzipped, strict-CSP friendly.</p>
+      </a>
+    </div>
+  </section>
+
+  <footer class="foot label">
+    <span>TollWall web SDK · v__VERSION__</span>
+    <span><a href="/v1/tollwall.js">/v1/tollwall.js</a> · <a href="/v1/tollwall.esm.js">ESM</a> · <a href="/v1/tollwall.d.ts">Types</a></span>
+  </footer>
+</div>
+</body>
+</html>

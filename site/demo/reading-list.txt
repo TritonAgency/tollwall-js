@@ -1,0 +1,11 @@
+TollWall demo: the reading list
+================================
+
+1. What a placement is                     (free)
+2. Rules, in plain words                   (free)
+3. Variants and holdouts                   (Plus)
+4. What happens when TollWall is down      (Plus)
+5. Test mode and the fast clock            (Plus)
+
+You are reading this file because the "export" placement let the click through.
+https://js.tollwall.com/demo
