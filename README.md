@@ -188,7 +188,12 @@ clearly labeled **Test mode**, with "Simulate purchase" and "Cancel". Test subsc
 a fast clock (a month lasts 5 minutes) and end after 6 renewals, so you can watch the whole
 lifecycle. Test and live customers never mix.
 
-![The test purchase dialog](docs/screenshots/test-dialog-1440-light.png)
+| Paywall | Test purchase |
+|---|---|
+| ![The hosted paywall in the overlay](docs/screenshots/paywall-390-light.png) | ![The test purchase dialog](docs/screenshots/test-dialog-390-light.png) |
+
+More in [`docs/screenshots/`](docs/screenshots): the demo, the paywall overlay and the test dialog
+at 1440 px and 390 px, light and dark.
 
 ## Content-Security-Policy
 

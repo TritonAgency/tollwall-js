@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const BASE = (process.env.BASE_URL || 'https://js.tollwall.com').replace(/\/$/, '');
 const SHOTS = process.env.SHOTS || '';
 const HOST_RULES = process.env.HOST_RULES || '';
+const LOCAL = new URL(BASE).hostname === 'localhost';
 const ALLOWED_HOSTS = [new URL(BASE).host, 'api.tollwall.com', 'pay.tollwall.com'];
 
 let step = 0;
@@ -37,7 +38,10 @@ async function flow(browser) {
   const hosts = new Set();
   // The hosted paywall is served through Cloudflare, which may inject its analytics beacon there;
   // that request belongs to the paywall frame, not to the SDK or this page.
-  page.on('console', (m) => { if (m.type() === 'error' && !/cloudflareinsights/.test(m.location().url || '')) problems.push(`${m.text()} (${m.location().url})`); });
+  // A local preview is not an allowed return URL of the demo project: the API answers the first
+  // checkout call with 400 invalid_return_url and the SDK retries without one.
+  const expected = (m) => /cloudflareinsights/.test(m.location().url || '') || (LOCAL && /\/v1\/sdk\/checkout$/.test(m.location().url || ''));
+  page.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${m.text()} (${m.location().url})`); });
   page.on('pageerror', (e) => problems.push(String(e)));
   // Requests made by the page and the SDK. What the hosted paywall loads inside its own frame is
   // that page's business and is reported separately.
@@ -145,6 +149,7 @@ async function screenshots(browser) {
       await page.evaluate(() => document.fonts.ready);
       await page.click('#articles [data-index="2"]');
       await page.waitForSelector('#reader[data-open-index="2"]');
+      await page.mouse.move(0, 0);
       await page.evaluate(() => window.scrollTo(0, 0));
       await shot('demo', { fullPage: true });
       await openPaywall(page, 3);
@@ -156,6 +161,7 @@ async function screenshots(browser) {
       await shot('test-dialog');
       await page.locator(`${overlay} [role="dialog"] button`, { hasText: 'Simulate purchase' }).click();
       await page.waitForSelector('#reader[data-open-index="3"]');
+      await page.mouse.move(0, 0);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForTimeout(300);
       await shot('demo-entitled', { fullPage: width === 390 });
