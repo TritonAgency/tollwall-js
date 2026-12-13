@@ -43,7 +43,8 @@ node scripts/serve.mjs # preview .site/ at http://localhost:8788 after a build
 
 ## Releasing
 
-A published version never changes (SRI hashes in the README depend on it). For any change to `src/`:
+A published version never changes (SRI hashes in the README depend on it). For any change to `src/`
+or `site/` (the hosted copy only ever serves a tagged release):
 
 1. Bump `version` in `package.json`, add a `CHANGELOG.md` entry.
 2. `npm run build && npm run release` (writes `releases/<version>/` and prints the SRI hashes).
