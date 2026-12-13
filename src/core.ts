@@ -8,7 +8,7 @@ import { createStore, type Store } from './storage';
 import { openOverlay, showVeil } from './ui';
 import {
   TollwallError,
-  type Attributes, type ConfigureOptions, type CustomerInfo, type EventMap, type EventName,
+  type Attributes, type ConfigureOptions, type CustomerInfo, type EventMap, type EventName, type IdentifyOptions,
   type Outcome, type Params, type PaywallRef, type Product, type RegisterResult, type SdkConfig,
 } from './types';
 
@@ -45,6 +45,8 @@ export class TollwallClient {
   private events!: EventQueue;
   private dom: DomBinding | null = null;
   private userId = '';
+  private signature: string | null = null;
+  private warnedUnsigned = false;
   private attrs: Attributes = {};
   private config: Cached<SdkConfig> | null = null;
   private info: Cached<CustomerInfo> | null = null;
@@ -67,11 +69,12 @@ export class TollwallClient {
     }
     this.teardown();
     this.opts = { ...options };
-    this.api = createApi(options.apiOrigin || 'https://api.tollwall.com', options.apiKey);
+    const sig = () => this.currentSignature();
+    this.api = createApi(options.apiOrigin || 'https://api.tollwall.com', options.apiKey, sig);
     const prefix = 'tollwall:' + options.apiKey.slice(6, 19) + ':';
     this.local = createStore('localStorage', prefix);
     this.session = createStore('sessionStorage', prefix);
-    this.events = new EventQueue(this.api, () => this.userId);
+    this.events = new EventQueue(this.api, () => this.userId, sig);
     this.config = this.local.get<Cached<SdkConfig>>('config');
 
     const anon = this.local.get<string>('anon');
@@ -81,6 +84,9 @@ export class TollwallClient {
       this.userId = String(options.appUserId);
       if (anon && !this.userId.startsWith(ANON)) merge = anon; // carry anonymous purchases over
       this.local.set('user', this.userId);
+      // An explicit id replaces whatever signature an earlier page load stored for it.
+      if (options.userSignature) this.local.set('sig:' + this.userId, String(options.userSignature));
+      else this.local.remove('sig:' + this.userId);
     } else if (stored) {
       this.userId = stored;
     } else {
@@ -109,7 +115,7 @@ export class TollwallClient {
     // Warm up in the background; nothing here may throw into the host page.
     void this.getConfig().catch(() => {});
     const first = merge
-      ? this.identifyRequest(this.userId, merge, options.attributes)
+      ? this.identifyRequest(this.userId, merge, options.attributes, this.signature)
       : options.attributes
         ? this.setAttributes(options.attributes)
         : this.getCustomerInfo();
@@ -117,12 +123,14 @@ export class TollwallClient {
   }
 
   /** Switches to a known user. Purchases made anonymously in this browser move to that user. */
-  async identify(appUserId: string, attributes?: Attributes): Promise<CustomerInfo> {
+  async identify(appUserId: string, attributes?: Attributes, options: IdentifyOptions = {}): Promise<CustomerInfo> {
     this.need();
     const id = String(appUserId || '');
     if (!id) throw new TollwallError('invalid_app_user_id', 'identify needs an app user id');
     const anon = this.local.get<string>('anon');
-    return this.identifyRequest(id, anon && !id.startsWith(ANON) ? anon : null, attributes);
+    // Without a new signature, keep the one this id already has; never send another id's.
+    const sig = options.userSignature || (id === this.userId ? this.signature : this.local.get<string>('sig:' + id));
+    return this.identifyRequest(id, anon && !id.startsWith(ANON) ? anon : null, attributes, sig || null);
   }
 
   /** Merges customer attributes (`null` deletes a key). Rules read them as `user.<key>`. */
@@ -153,6 +161,41 @@ export class TollwallClient {
     return this.activeEntitlements().indexOf(identifier) >= 0;
   }
 
+  /**
+   * A fresh link to this customer's subscription page. Valid for 10 minutes and bound to the
+   * first browser that opens it, so open it right away. Rejects with `UserSignatureError`
+   * (`user_signature_required`) for a named user without a signature.
+   */
+  async getManageUrl(): Promise<string> {
+    this.need();
+    const res = await this.api.request<{ url: string }>('POST', `/customers/${encodeURIComponent(this.userId)}/manage-session`, {});
+    const url = res.data && res.data.url;
+    if (!url || !/^https:\/\//.test(url)) throw new TollwallError('internal', 'Unexpected manage-session response');
+    return url;
+  }
+
+  /**
+   * Opens the subscription page in a new tab. Call it directly from a click handler: the tab is
+   * opened right away (so popup blockers allow it) and pointed at the page once the link exists.
+   */
+  async openManage(): Promise<void> {
+    this.need();
+    let tab: Window | null = null;
+    try { tab = window.open('', '_blank'); } catch { /* blocked */ }
+    try {
+      const url = await this.getManageUrl();
+      if (tab && !tab.closed) {
+        try { tab.opener = null; } catch { /* ignore */ }
+        tab.location.replace(url);
+      } else {
+        this.navigate(url); // no new tab allowed: use this one
+      }
+    } catch (e) {
+      try { if (tab) tab.close(); } catch { /* ignore */ }
+      throw e;
+    }
+  }
+
   /** Re-reads store state for this customer's known subscriptions. */
   async restore(): Promise<CustomerInfo> {
     this.need();
@@ -170,7 +213,9 @@ export class TollwallClient {
     this.need();
     this.local.remove('info:' + this.userId);
     this.local.remove('attrs:' + this.userId);
+    this.local.remove('sig:' + this.userId);
     this.local.remove('user');
+    this.signature = null;
     this.userId = ANON + uuid();
     this.local.set('anon', this.userId);
     this.attrs = {};
@@ -265,12 +310,19 @@ export class TollwallClient {
     if (this.expiryTimer) clearTimeout(this.expiryTimer);
     this.unbind = null; this.dom = null; this.expiryTimer = null;
     this.info = null; this.config = null; this.infoFlight = null; this.configFlight = null; this.attrs = {};
+    this.signature = null; this.warnedUnsigned = false;
   }
 
   private loadUserCache(): void {
     const info = this.local.get<Cached<CustomerInfo>>('info:' + this.userId);
     this.info = info && info.data && info.data.app_user_id === this.userId ? info : null;
     this.attrs = this.local.get<Attributes>('attrs:' + this.userId) || {};
+    this.signature = this.local.get<string>('sig:' + this.userId);
+  }
+
+  /** Anonymous ids are unguessable and never signed. */
+  private currentSignature(): string | null {
+    return this.userId.startsWith(ANON) ? null : this.signature;
   }
 
   private device(): Record<string, unknown> {
@@ -309,16 +361,18 @@ export class TollwallClient {
     return flight;
   }
 
-  private async identifyRequest(id: string, anonymousId: string | null, attributes?: Attributes): Promise<CustomerInfo> {
+  private async identifyRequest(id: string, anonymousId: string | null, attributes: Attributes | undefined, signature: string | null): Promise<CustomerInfo> {
     const body: Record<string, unknown> = { app_user_id: id };
     if (anonymousId) body.anonymous_id = anonymousId;
     if (attributes) body.attributes = attributes;
-    const res = await this.api.request<CustomerInfo>('POST', '/identify', body);
+    const res = await this.api.request<CustomerInfo>('POST', '/identify', body, { signature: id.startsWith(ANON) ? null : signature });
+    if (signature) this.local.set('sig:' + id, signature);
     if (this.userId !== id) {
       this.userId = id;
       this.infoFlight = null;
       this.loadUserCache();
     }
+    this.signature = signature;
     this.local.set('user', id);
     if (anonymousId) this.local.remove('anon');
     if (attributes) {
@@ -329,8 +383,13 @@ export class TollwallClient {
   }
 
   /** Stores a CustomerInfo unless the user changed while it was in flight. */
-  private setInfo(info: CustomerInfo, forUser: string): CustomerInfo {
-    if (!info || forUser !== this.userId) return info;
+  private setInfo(raw: CustomerInfo, forUser: string): CustomerInfo {
+    // Tolerate a bare answer (e.g. the empty CustomerInfo served at a project's volume cap).
+    const info: CustomerInfo = {
+      ...raw, app_user_id: (raw && raw.app_user_id) || forUser,
+      entitlements: (raw && raw.entitlements) || {}, active_entitlements: (raw && raw.active_entitlements) || [], purchases: (raw && raw.purchases) || [],
+    };
+    if (forUser !== this.userId) return info;
     const before = this.info ? JSON.stringify({ ...this.info.data, as_of: 0 }) : '';
     this.info = { at: Date.now(), data: info };
     this.local.set('info:' + forUser, this.info);
@@ -373,6 +432,10 @@ export class TollwallClient {
           const data = res.status === 304 && cached ? cached.data : res.data;
           if (!data || !Array.isArray(data.placements) || !Array.isArray(data.paywalls)) throw new TollwallError('invalid_config', 'Unexpected SDK config');
           this.config = { at: Date.now(), data, etag: res.etag || (cached && cached.etag) || null };
+          if (data.signed_user_ids_required && !this.warnedUnsigned && !this.userId.startsWith(ANON) && !this.signature) {
+            this.warnedUnsigned = true;
+            warn('This project requires signed user ids, but "' + this.userId + '" has no userSignature. Compute it on your server and pass it to configure() or identify().');
+          }
           this.local.set('config', this.config);
           return data;
         })
@@ -500,7 +563,7 @@ export class TollwallClient {
         },
         // The paywall could not be shown: fail open rather than trap the visitor.
         onFail: (reason) => { warn('Paywall did not load (' + reason + '), letting it through.'); finish('error'); },
-      });
+      }, typeof paywall.close_button === 'boolean' ? paywall.close_button : null);
       this.dismiss = () => finish('declined');
       this.events.track('paywall_open', attribution);
       this.emit('paywallOpen', shown);

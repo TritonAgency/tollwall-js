@@ -5,7 +5,7 @@ import { info, settle } from './helpers';
 
 let binding: DomBinding;
 let allow = true;
-let client: DomClient & { register: ReturnType<typeof vi.fn>; restore: ReturnType<typeof vi.fn> };
+let client: DomClient & { register: ReturnType<typeof vi.fn>; restore: ReturnType<typeof vi.fn>; openManage: ReturnType<typeof vi.fn> };
 
 beforeEach(() => {
   document.documentElement.className = '';
@@ -18,6 +18,7 @@ beforeEach(() => {
       return { placement, outcome: allow ? 'allowed' : 'declined' };
     }),
     restore: vi.fn(async () => info('u_1', true)),
+    openManage: vi.fn(async () => {}),
   };
   binding = attachDom(client);
 });
@@ -194,5 +195,36 @@ describe('data-tollwall-action="restore"', () => {
     $('#r').click();
     await settle();
     expect(done.mock.calls[0][0].error).toBeInstanceOf(Error);
+  });
+});
+
+describe('data-tollwall-action="manage"', () => {
+  it('opens the subscription page from inside the click and reports the result', async () => {
+    html('<button id="m" data-tollwall-action="manage"><span id="in">Manage</span></button>');
+    const done = vi.fn();
+    $('#m').addEventListener('tollwall:manage', (e) => done((e as CustomEvent).detail));
+    $('#in').click();
+    expect(client.openManage).toHaveBeenCalledTimes(1); // synchronously, within the user gesture
+    expect(client.restore).not.toHaveBeenCalled();
+    await settle();
+    expect(done).toHaveBeenCalledWith({ error: null });
+    expect($('#m').classList.contains('tollwall-busy')).toBe(false);
+  });
+
+  it('reports a failure on the element', async () => {
+    client.openManage.mockRejectedValueOnce(new Error('user_signature_required'));
+    html('<a id="m" href="#" data-tollwall-action="manage">Manage</a>');
+    const done = vi.fn();
+    $('#m').addEventListener('tollwall:manage', (e) => done((e as CustomEvent).detail));
+    $('#m').click();
+    await settle();
+    expect(done.mock.calls[0][0].error).toBeInstanceOf(Error);
+  });
+
+  it('ignores unknown actions', () => {
+    html('<button id="x" data-tollwall-action="explode">X</button>');
+    $('#x').click();
+    expect(client.openManage).not.toHaveBeenCalled();
+    expect(client.restore).not.toHaveBeenCalled();
   });
 });

@@ -135,6 +135,10 @@
       : info.active_entitlements.length ? 'Restored: Plus is active.' : 'Nothing to restore for this user.';
     log('restore -> [' + (info ? info.active_entitlements.join(', ') : 'error') + ']');
   });
+  $('manage').addEventListener('tollwall:manage', function (e) {
+    $('action-toast').textContent = e.detail.error ? 'Could not open the subscription page. Try again.' : 'Subscription page opened in a new tab.';
+    log('manage -> ' + (e.detail.error ? (e.detail.error.code || 'error') : 'opened'));
+  });
   $('reset').addEventListener('click', function () {
     var b = $('reset');
     b.setAttribute('aria-busy', 'true');

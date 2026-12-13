@@ -1,9 +1,10 @@
 // The hosted paywall -> host bridge. One JSON message per action:
 //   { v: 1, type: "ready"|"purchase"|"restore"|"close"|"open_url", product_identifier?, url? }
+// `ready` also carries `close_button` and `gated` (booleans).
 // A message counts only when it comes from the paywall origin AND from our iframe's window.
 
 export type BridgeMessage =
-  | { type: 'ready'; closable: boolean | null }
+  | { type: 'ready'; closable: boolean | null; gated: boolean | null }
   | { type: 'purchase'; product_identifier: string }
   | { type: 'restore' }
   | { type: 'close' }
@@ -22,7 +23,11 @@ export function parseBridgeMessage(data: unknown): BridgeMessage | null {
   const m = d as Record<string, unknown>;
   if (m.v !== 1) return null;
   switch (m.type) {
-    case 'ready': return { type: 'ready', closable: typeof m.close === 'boolean' ? m.close : null };
+    case 'ready': return {
+      type: 'ready',
+      closable: typeof m.close_button === 'boolean' ? m.close_button : null,
+      gated: typeof m.gated === 'boolean' ? m.gated : null,
+    };
     case 'restore': return { type: 'restore' };
     case 'close': return { type: 'close' };
     case 'purchase':

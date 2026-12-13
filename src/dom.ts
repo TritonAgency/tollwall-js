@@ -2,12 +2,14 @@
 //   data-tollwall-placement="name" [data-tollwall-params='{"k":1}']   gate a click or a form submit
 //   data-tollwall-show-if="pro" / data-tollwall-hide-if="pro"         toggle `hidden` from CustomerInfo
 //   data-tollwall-action="restore"                                    restore purchases on click
+//   data-tollwall-action="manage"                                     open the subscription page
 // plus the classes `tollwall-ready` and `tollwall-entitled-<id>` on <html>.
 import type { CustomerInfo, Params, RegisterResult } from './types';
 
 export interface DomClient {
   register(placement: string, params?: Params, feature?: () => unknown): Promise<RegisterResult>;
   restore(): Promise<CustomerInfo>;
+  openManage(): Promise<void>;
 }
 
 export interface DomBinding {
@@ -70,16 +72,25 @@ export function attachDom(client: DomClient): DomBinding {
     const target = e.target as Element | null;
     if (!target || !target.closest) return;
     const action = target.closest('[' + ACTION + ']');
-    if (action && action.getAttribute(ACTION) === 'restore') {
+    const kind = action && action.getAttribute(ACTION);
+    if (action && (kind === 'restore' || kind === 'manage')) {
       e.preventDefault();
       if (action.classList.contains(BUSY)) return;
       action.classList.add(BUSY);
       action.setAttribute('aria-busy', 'true');
       const done = () => { action.classList.remove(BUSY); action.removeAttribute('aria-busy'); };
-      client.restore().then(
-        (info) => { done(); notify(action, 'restore', { customerInfo: info, error: null }); },
-        (error) => { done(); notify(action, 'restore', { customerInfo: null, error }); },
-      );
+      if (kind === 'manage') {
+        // Called inside the click so the new tab counts as opened by the user.
+        client.openManage().then(
+          () => { done(); notify(action, 'manage', { error: null }); },
+          (error) => { done(); notify(action, 'manage', { error }); },
+        );
+      } else {
+        client.restore().then(
+          (info) => { done(); notify(action, 'restore', { customerInfo: info, error: null }); },
+          (error) => { done(); notify(action, 'restore', { customerInfo: null, error }); },
+        );
+      }
       return;
     }
     const el = target.closest('[' + PLACEMENT + ']');

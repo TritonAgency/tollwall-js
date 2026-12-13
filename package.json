@@ -1,6 +1,6 @@
 {
   "name": "@tollwall/js",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "TollWall web SDK: paywalls and entitlements for websites and no-code site builders",
   "license": "MIT",
   "author": "Triton Agency",

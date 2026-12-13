@@ -4,7 +4,7 @@ Paywalls and entitlements for websites and no-code site builders (Webflow, Frame
 Mark what is paid; [TollWall](https://tollwall.com) decides who gets through, shows the paywall,
 takes the purchase and remembers what each customer owns.
 
-- One script tag, zero dependencies, about 10.5 kB gzipped
+- One script tag, zero dependencies, about 11 kB gzipped
 - Works with plain HTML attributes: no code needed
 - Fails open: if TollWall is unreachable your site keeps working
 - No cookies, no third-party requests, no `eval`; runs under a strict Content-Security-Policy
@@ -25,8 +25,9 @@ from your TollWall dashboard:
 <script src="https://js.tollwall.com/v1/tollwall.js" data-api-key="tw_pk_live_…" defer></script>
 ```
 
-The SDK configures itself from the tag. Add `data-user-id="…"` when your site knows who is signed
-in; without it each browser gets an anonymous id (`$tw_anon:<uuid>`, kept in `localStorage`).
+The SDK configures itself from the tag. Add `data-user-id="…"` (and `data-user-signature="…"`, see
+[Signed user ids](#signed-user-ids)) when your site knows who is signed in; without it each browser
+gets an anonymous id (`$tw_anon:<uuid>`, kept in `localStorage`).
 
 Then gate something. Without code:
 
@@ -83,19 +84,21 @@ Rules can use what you pass in `params` (`params.article_index >= 3`), customer 
 Script-tag builds expose the global `Tollwall`; the module build exports the same functions (also
 as a default export).
 
-### `Tollwall.configure({ apiKey, appUserId?, attributes?, declarative? })`
+### `Tollwall.configure({ apiKey, appUserId?, userSignature?, attributes?, declarative? })`
 
 Call once, as early as you can (the script tag does it for you when it has `data-api-key`).
 
 - `apiKey`: a public key, `tw_pk_live_…` or `tw_pk_test_…`. Secret keys are rejected.
-- `appUserId`: your stable id for the signed-in user. Omit for an anonymous id.
+- `appUserId`: your stable id for the signed-in user. Omit for an anonymous id. Use an id that
+  cannot be guessed, or sign it.
+- `userSignature`: the signature of `appUserId`, made on your server. See [Signed user ids](#signed-user-ids).
 - `attributes`: customer attributes, e.g. `{ plan: 'team' }` (strings, numbers, booleans).
 - `declarative`: set `false` to turn off the `data-tollwall-*` attributes.
 
-### `await Tollwall.identify(appUserId, attributes?)`
+### `await Tollwall.identify(appUserId, attributes?, { userSignature }?)`
 
 Switches to a known user after sign-in. Purchases made anonymously in this browser move to that
-user. The id is remembered until `reset()`.
+user. The id (and its signature) is remembered until `reset()`.
 
 ### `await Tollwall.setAttributes({ … })`
 
@@ -108,9 +111,8 @@ rejects.
 
 ### `await Tollwall.getCustomerInfo({ forceRefresh? })`
 
-What the customer owns: `{ app_user_id, entitlements, active_entitlements, purchases,
-management_url, … }`. Cached for 5 minutes; when offline the last known copy is returned.
-`management_url` is a page where the customer can cancel.
+What the customer owns: `{ app_user_id, entitlements, active_entitlements, purchases, as_of }`.
+Cached for 5 minutes; when offline the last known copy is returned.
 
 ### `Tollwall.hasEntitlement('pro')`
 
@@ -119,6 +121,18 @@ Synchronous, from the cache. `false` until the first CustomerInfo has loaded on 
 ### `await Tollwall.restore()`
 
 Re-reads the store state of this customer's subscriptions and resolves the new CustomerInfo.
+
+### `await Tollwall.openManage()` / `await Tollwall.getManageUrl()`
+
+`openManage()` opens the customer's subscription page (cancel, billing details) in a new tab. Call
+it directly inside a click handler: the tab is opened immediately, so popup blockers let it
+through, and is pointed at the page a moment later.
+
+`getManageUrl()` resolves a fresh link instead. A link is valid for 10 minutes and works only in
+the first browser that opens it, so use it right away; do not store or email it.
+
+Both work for anonymous visitors and for users with a signature. For a named user without one they
+reject with a `UserSignatureError` (`code: 'user_signature_required'`).
 
 ### `await Tollwall.reset()`
 
@@ -138,6 +152,12 @@ when your user signs out.
 
 Also: `Tollwall.getAppUserId()`, `Tollwall.isConfigured()`, `Tollwall.version`.
 
+### Errors
+
+Promises reject with a `TollwallError` (`code`, `message`, `status`); `code` is the API's error
+code, or `network`, `timeout`, `not_configured`. Signature problems are the subclass
+`UserSignatureError`. `register` never rejects: see the outcome table above.
+
 ## No-code attributes
 
 | Attribute | On | Effect |
@@ -147,10 +167,12 @@ Also: `Tollwall.getAppUserId()`, `Tollwall.isConfigured()`, `Tollwall.version`.
 | `data-tollwall-show-if="pro"` | anything | Visible only with the entitlement (sets the `hidden` attribute otherwise). Several ids separated by spaces mean "any of". |
 | `data-tollwall-hide-if="pro"` | anything | The opposite. |
 | `data-tollwall-action="restore"` | a button or link | Restores purchases on click. |
+| `data-tollwall-action="manage"` | a button or link | Opens the customer's subscription page in a new tab. Combine with `data-tollwall-show-if`. |
 
 The gated element gets the class `tollwall-busy` while the decision is pending, and fires a
 bubbling `tollwall:result` event with the register result in `event.detail` (the restore button
-fires `tollwall:restore` with `{ customerInfo, error }`). Elements added to the page later are
+fires `tollwall:restore` with `{ customerInfo, error }`, the manage button `tollwall:manage` with
+`{ error }`). Elements added to the page later are
 picked up automatically.
 
 The SDK also sets classes on `<html>`: `tollwall-ready` once it knows what the customer owns, and
@@ -169,7 +191,8 @@ a paywall was shown in between; prefer same-tab links for gated elements.
 
 Paywalls are designed in the dashboard and hosted by TollWall. The SDK shows them in a
 full-viewport `<iframe>` from `https://pay.tollwall.com`: the page behind is scroll-locked and
-inert, focus moves into the paywall, and Esc closes it when the paywall has a close button.
+inert, focus moves into the paywall, and Esc closes it when the paywall has a close button (and
+never when it does not).
 Messages from the paywall are accepted only from that origin and that frame.
 
 When the customer picks a plan:
@@ -180,6 +203,50 @@ When the customer picks a plan:
   `data-tollwall-placement` element is clicked again for you. Add your site's URL to the project's
   **allowed return URLs** in the dashboard, otherwise the customer stays on the TollWall result page.
 - **Test keys:** see below.
+
+## Signed user ids
+
+A public key is visible to anyone who opens your page. With the key alone, **the user id is the
+only credential**: whoever knows a customer's id can read what that customer owns and start a
+checkout in their name. So an `appUserId` must be either unguessable or signed.
+
+- Anonymous ids (`$tw_anon:<uuid>`) are unguessable. Nothing to do.
+- Never use an email address, a username or a sequential number as `appUserId` unless you sign it.
+
+To sign: your **server** computes `hex(HMAC-SHA256(signing secret, appUserId))` and hands the
+result to the page for the signed-in user. The signing secret (`tw_us_…`) comes from the TollWall
+dashboard.
+
+```js
+// On your server (Node.js). The secret stays here.
+import { createHmac } from 'node:crypto';
+
+const userSignature = createHmac('sha256', process.env.TOLLWALL_SIGNING_SECRET)
+  .update(user.id, 'utf8')
+  .digest('hex');
+// Render user.id and userSignature into the page for this signed-in user.
+```
+
+```html
+<script src="https://js.tollwall.com/v1/tollwall.js" data-api-key="tw_pk_live_…"
+        data-user-id="u_123" data-user-signature="5f1d…" defer></script>
+```
+
+```js
+// or, after sign-in:
+await Tollwall.identify('u_123', { plan: 'team' }, { userSignature: '5f1d…' });
+```
+
+> **Never put the signing secret in a web page, a script, or anything else a browser downloads.**
+> Whoever has it can impersonate every customer. If the signature is computed in the browser, it
+> protects nothing.
+
+The SDK sends the signature with every request for that user and keeps it in `localStorage` next to
+the id until `reset()`. When the project has "require signed user ids" turned on, requests for a
+named user without a valid signature are refused: promises reject with a `UserSignatureError`
+(`invalid_user_signature` or `user_signature_required`), entitlements already cached in the browser
+stay as they are, and the SDK logs one console warning when a named user has no signature at all.
+Even without that setting, a manage link needs an anonymous id or a signature.
 
 ## Test mode
 
@@ -220,6 +287,8 @@ version, use the immutable copy under `/v/<version>/` with its hash:
 
 | File | `integrity` |
 |---|---|
+| `/v/0.2.0/tollwall.js` (not released yet) | `sha384-UbqeiHrAIM3o83y06r1Rm6dcK8L2LoP6vwvi26PyWgbOlEtyh7/IcNK1NaFTXAvl` |
+| `/v/0.2.0/tollwall.esm.js` (not released yet) | `sha384-YKcrPC9XWrR//XZIBJx8Z8l+iiyNkMdCQ8M1pRLqvK91k9wpoqfCtpHWYqlcHH2s` |
 | `/v/0.1.1/tollwall.js` | `sha384-UUimFn+rKkOLQgH5Fq5zrRah/myuHV3vxWocqYo8XJIRAGJ3wv//4DhxZsrzCVZw` |
 | `/v/0.1.1/tollwall.esm.js` | `sha384-AhbGC4ZKF5jqVjrRinTZPBjmhWw+X/Y9q2QTVhvUPUyLN2a0oIbAbBHAPpmRAEML` |
 | `/v/0.1.0/tollwall.js` | `sha384-IMcIOfVqDQgLE9YSVnN+NT6Q36rJKwlRWTnn2TQb3PAokCvwGqKvHdFWTZfXBOvO` |
@@ -228,9 +297,15 @@ version, use the immutable copy under `/v/<version>/` with its hash:
 ## What is stored in the browser
 
 `localStorage`, under keys starting with `tollwall:`: the anonymous or identified user id, the
-customer attributes you set, the cached SDK config (revalidated with its ETag) and the cached
+customer attributes you set, the user signature you passed, the cached SDK config (revalidated with its ETag) and the cached
 CustomerInfo. `sessionStorage` briefly holds what was being bought during a Stripe redirect.
-No cookies. Entitlement checks in a browser are a convenience, not a security boundary: protect
+No cookies.
+
+The SDK reports paywall analytics (placement registered, paywall opened, purchase started…) to
+the TollWall API in small batches; when the page is hidden the last batch goes out with
+`navigator.sendBeacon`. Nothing is sent anywhere else.
+
+Entitlement checks in a browser are a convenience, not a security boundary: protect
 valuable content on your server with the TollWall server API.
 
 ## Browser support

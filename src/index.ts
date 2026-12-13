@@ -1,7 +1,7 @@
 // @tollwall/js: the TollWall web SDK. One client per page.
 import { VERSION } from './api';
 import { TollwallClient } from './core';
-import type { Attributes, ConfigureOptions, CustomerInfo, EventMap, EventName, Params, RegisterResult } from './types';
+import type { Attributes, ConfigureOptions, CustomerInfo, EventMap, EventName, IdentifyOptions, Params, RegisterResult } from './types';
 
 export * from './types';
 export { evaluatePlacement, bucketFor, type Evaluation, type EvaluationInput } from './evaluate';
@@ -16,7 +16,7 @@ export const version: string = VERSION;
 export function configure(options: ConfigureOptions): void { client.configure(options); }
 
 /** Switches to a known user; purchases made anonymously in this browser move to that user. */
-export function identify(appUserId: string, attributes?: Attributes): Promise<CustomerInfo> { return client.identify(appUserId, attributes); }
+export function identify(appUserId: string, attributes?: Attributes, options?: IdentifyOptions): Promise<CustomerInfo> { return client.identify(appUserId, attributes, options); }
 
 /** Merges customer attributes (`null` deletes a key). Placement rules read them as `user.<key>`. */
 export function setAttributes(attributes: Attributes): Promise<CustomerInfo> { return client.setAttributes(attributes); }
@@ -38,6 +38,12 @@ export function hasEntitlement(identifier: string): boolean { return client.hasE
 /** Re-reads store state for this customer's known subscriptions. */
 export function restore(): Promise<CustomerInfo> { return client.restore(); }
 
+/** A fresh, short-lived link to this customer's subscription page. Open it right away. */
+export function getManageUrl(): Promise<string> { return client.getManageUrl(); }
+
+/** Opens the subscription page in a new tab. Call it directly from a click handler. */
+export function openManage(): Promise<void> { return client.openManage(); }
+
 /** Forgets this browser's user and starts over with a new anonymous id (call on sign-out). */
 export function reset(): Promise<CustomerInfo> { return client.reset(); }
 
@@ -54,7 +60,7 @@ export function getAppUserId(): string { return client.appUserId; }
 export function isConfigured(): boolean { return client.isConfigured; }
 
 const Tollwall = {
-  version, configure, identify, setAttributes, register, getCustomerInfo, hasEntitlement, restore, reset, on, off,
+  version, configure, identify, setAttributes, register, getCustomerInfo, hasEntitlement, restore, getManageUrl, openManage, reset, on, off,
   getAppUserId, isConfigured,
 };
 export default Tollwall;

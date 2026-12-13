@@ -104,7 +104,8 @@ export interface Overlay {
 
 export const READY_TIMEOUT_MS = 12000;
 
-export function openOverlay(url: string, payOrigin: string, handlers: OverlayHandlers): Overlay {
+/** `closable`: whether the paywall may be closed (its `close_button`); null when not known yet. */
+export function openOverlay(url: string, payOrigin: string, handlers: OverlayHandlers, closable: boolean | null = null): Overlay {
   const { host, root } = createHost();
   const loading = veil('Loading paywall');
   const frame = h('iframe');
@@ -121,7 +122,6 @@ export function openOverlay(url: string, payOrigin: string, handlers: OverlayHan
 
   let ready = false;
   let closed = false;
-  let closable: boolean | null = null;
   let dialogCancel: (() => void) | null = null;
 
   const onMessage = (e: MessageEvent) => {
@@ -130,7 +130,7 @@ export function openOverlay(url: string, payOrigin: string, handlers: OverlayHan
     if (!msg) return;
     if (msg.type === 'ready') {
       ready = true;
-      closable = msg.closable;
+      if (msg.closable !== null) closable = msg.closable; // the page knows best
       clearTimeout(timer);
       frame.classList.add('on');
       loading.remove();
@@ -142,7 +142,8 @@ export function openOverlay(url: string, payOrigin: string, handlers: OverlayHan
     }
   };
   // Keys pressed inside the iframe never reach this document: the paywall page handles its own
-  // Esc. This covers focus that is still on the host (loading, dialog, focus pulled out).
+  // Esc. This covers focus that is on the host (loading, dialog, focus pulled out of the frame):
+  // Esc closes a paywall that allows closing, and never one that does not.
   const onKey = (e: KeyboardEvent) => {
     if (closed || e.key !== 'Escape') return;
     e.preventDefault();

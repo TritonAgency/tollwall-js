@@ -77,6 +77,10 @@
             <button class="btn" type="button" id="reset">Reset demo user</button>
           </div>
           <span class="anno">data-tollwall-action="restore"</span>
+          <div class="row" data-tollwall-show-if="pro" hidden>
+            <button class="btn" type="button" id="manage" data-tollwall-action="manage">Manage subscription</button>
+          </div>
+          <span class="anno" data-tollwall-show-if="pro" hidden>data-tollwall-action="manage"</span>
           <p class="toast" id="action-toast" role="status"></p>
           <p class="note">Test subscriptions run on a fast clock: a month lasts 5 minutes, and the subscription ends after 6 renewals. Watch the readout change on its own.</p>
         </div>

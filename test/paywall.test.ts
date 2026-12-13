@@ -119,18 +119,49 @@ describe('paywall overlay', () => {
   it('Esc on the host closes only when the page said it may be closed', async () => {
     mockApi();
     client.configure({ apiKey: PK, appUserId: 'u_1', declarative: false });
+    const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    // The page says it has no close control: Esc does nothing.
     const { result } = await open();
-    fromPaywall({ v: 1, type: 'ready', close: false });
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fromPaywall({ v: 1, type: 'ready', close_button: false, gated: true });
+    esc();
     await settle();
     expect(host()).not.toBeNull();
     fromPaywall({ v: 1, type: 'close' });
     await result;
 
+    // The page says it can be closed.
     const second = await open();
-    fromPaywall({ v: 1, type: 'ready', close: true });
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect((await second.result).outcome).toBe('declined');
+    fromPaywall({ v: 1, type: 'ready', close_button: true, gated: true });
+    esc();
+    expect(await second.result).toMatchObject({ outcome: 'declined' });
+    expect(second.feature).not.toHaveBeenCalled(); // gated: closing does not run the feature
+  });
+
+  it('Esc on the host falls back to close_button from the config when ready does not say', async () => {
+    mockApi();
+    client.configure({ apiKey: PK, appUserId: 'u_1', declarative: false });
+    const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const closable = await open('export'); // pw_gated has close_button: true
+    fromPaywall({ v: 1, type: 'ready' });
+    esc();
+    expect((await closable.result).outcome).toBe('declined');
+
+    const locked = await open('locked'); // close_button: false
+    fromPaywall({ v: 1, type: 'ready' });
+    esc();
+    await settle();
+    expect(host()).not.toBeNull();
+    fromPaywall({ v: 1, type: 'close' });
+    await locked.result;
+
+    const unknown = await open('soft'); // config does not say: stay open
+    fromPaywall({ v: 1, type: 'ready' });
+    esc();
+    await settle();
+    expect(host()).not.toBeNull();
+    fromPaywall({ v: 1, type: 'close' });
+    expect((await unknown.result).outcome).toBe('declined');
+    expect(unknown.feature).toHaveBeenCalledTimes(1); // not gated
   });
 
   it('fails open when the paywall never loads', async () => {
@@ -238,7 +269,7 @@ describe('test purchase', () => {
     mockApi();
     client.configure({ apiKey: PK, appUserId: 'u_1', declarative: false });
     await open('export');
-    fromPaywall({ v: 1, type: 'ready', close: true });
+    fromPaywall({ v: 1, type: 'ready', close_button: true });
     fromPaywall({ v: 1, type: 'purchase', product_identifier: 'plus_monthly' });
     await settle();
     expect(dialog()).not.toBeNull();

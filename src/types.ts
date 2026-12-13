@@ -24,12 +24,18 @@ export interface Product {
   identifier: string; name: string; type: 'subscription' | 'one_time'; price: Price;
   entitlements: string[]; stores?: string[];
 }
-export interface PaywallRef { id: string; identifier: string; gated: boolean; url: string }
+export interface PaywallRef {
+  id: string; identifier: string; gated: boolean; url: string;
+  /** Whether the paywall page shows its own close control. Absent on older API versions. */
+  close_button?: boolean;
+}
 
 /** `GET /v1/sdk/config`. */
 export interface SdkConfig {
   project: { id: string; name: string };
   environment: 'live' | 'test';
+  /** The project refuses non-anonymous user ids that are not signed. */
+  signed_user_ids_required?: boolean;
   entitlements: { identifier: string; name: string }[];
   products: Product[];
   offerings: { identifier: string; is_default: boolean; packages: { identifier: string; product_identifier: string }[] }[];
@@ -51,8 +57,9 @@ export interface CustomerInfo {
   entitlements: Record<string, EntitlementInfo>;
   active_entitlements: string[];
   purchases: PurchaseInfo[];
-  management_url: string;
   as_of: string;
+  /** @deprecated Removed from the API. Always undefined: use `Tollwall.getManageUrl()` or `Tollwall.openManage()`. */
+  management_url?: undefined;
 }
 
 export interface ConfigureOptions {
@@ -60,6 +67,11 @@ export interface ConfigureOptions {
   apiKey: string;
   /** Your own stable user id. Omit for an anonymous `$tw_anon:<uuid>` id kept in localStorage. */
   appUserId?: string;
+  /**
+   * Signature of `appUserId`, computed on YOUR SERVER: hex HMAC-SHA256 of the id with the project's
+   * signing secret. Never compute it in the browser.
+   */
+  userSignature?: string;
   /** Customer attributes, available to placement rules as `user.<key>`. */
   attributes?: Attributes;
   /** Wire up the `data-tollwall-*` attributes. Default `true`. */
@@ -100,6 +112,11 @@ export interface EventMap {
 }
 export type EventName = keyof EventMap;
 
+export interface IdentifyOptions {
+  /** Signature of the app user id, computed on your server. See `ConfigureOptions.userSignature`. */
+  userSignature?: string;
+}
+
 /** An API or SDK failure. `code` is the API error code, or `network`, `timeout`, `not_configured`. */
 export class TollwallError extends Error {
   code: string;
@@ -109,5 +126,17 @@ export class TollwallError extends Error {
     this.name = 'TollwallError';
     this.code = code;
     this.status = status;
+  }
+}
+
+/**
+ * The API refused the request because of the user signature: `code` is `invalid_user_signature`
+ * (the signature does not match the app user id) or `user_signature_required` (the project, or
+ * this action, needs a signed user id).
+ */
+export class UserSignatureError extends TollwallError {
+  constructor(code: string, message: string, status: number) {
+    super(code, message, status);
+    this.name = 'UserSignatureError';
   }
 }
