@@ -19,7 +19,8 @@ this repo implements the client side and must not drift from it.
 - `src/index.ts`: module entry (named exports + default). `src/global.ts`: script-tag entry
   (sets `window.Tollwall`, auto-configures from `data-api-key`).
 - `site/`: static files of js.tollwall.com (landing, `/demo`, `_headers`, fonts).
-- `scripts/build.mjs`: esbuild -> `dist/`, then assembles `.site/` (what gets deployed).
+- `scripts/build.mjs`: esbuild -> `dist/`, then assembles `.site/` (the complete js.tollwall.com site:
+  latest build at `/v1/`, every release at `/v/<semver>/`, landing, demo, `_headers`).
 - `releases/<semver>/`: committed, immutable release builds, served from `/v/<semver>/`.
 - `e2e/live.cjs`: Playwright flow against the live demo. Run by hand; not part of CI.
 
@@ -47,7 +48,10 @@ A published version never changes (SRI hashes in the README depend on it). For a
 1. Bump `version` in `package.json`, add a `CHANGELOG.md` entry.
 2. `npm run build && npm run release` (writes `releases/<version>/` and prints the SRI hashes).
 3. Update the SRI table and the pinned snippet in `README.md`.
-4. PR, squash merge; the deploy workflow publishes and smoke-tests. Then tag `v<version>`.
+4. PR, squash merge, then tag `v<version>` on `main`. Never move a tag.
+
+This repo does not deploy and holds no deploy credentials. The hosted copy at js.tollwall.com is
+deployed from tagged releases.
 
 `npm run release:check` (in CI) fails when `releases/<version>/` differs from the build or the
 README lacks the hashes. Builds are reproducible because esbuild and TypeScript are pinned by
