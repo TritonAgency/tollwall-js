@@ -36,11 +36,13 @@
 /assets/*
   Cache-Control: public, max-age=300
 
+# no-transform: the pages must reach the browser exactly as built. A CDN in front of the site must
+# not add scripts to them (they would be third-party requests, and the CSP blocks them anyway).
 # The pages run under the exact policy the README documents for customer sites, plus what the
 # pages themselves need (their own stylesheet, fonts and script).
 /
   Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-  Cache-Control: public, max-age=300
+  Cache-Control: public, max-age=300, no-transform
 /demo
   Content-Security-Policy: default-src 'none'; script-src https://js.tollwall.com; connect-src https://api.tollwall.com; frame-src https://pay.tollwall.com; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-  Cache-Control: public, max-age=300
+  Cache-Control: public, max-age=300, no-transform
