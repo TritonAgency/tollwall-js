@@ -69,7 +69,7 @@ export interface ConfigureOptions {
   appUserId?: string;
   /**
    * Signature of `appUserId`, computed on YOUR SERVER: hex HMAC-SHA256 of the id with the project's
-   * signing secret. Never compute it in the browser.
+   * signing secret. Never compute it in the browser. Kept in memory only: pass it on every page load.
    */
   userSignature?: string;
   /** Customer attributes, available to placement rules as `user.<key>`. */

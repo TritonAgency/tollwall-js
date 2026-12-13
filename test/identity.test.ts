@@ -38,7 +38,7 @@ describe('user signatures', () => {
     expect(api.calls.some((c) => HEADER in c.headers)).toBe(false);
   });
 
-  it('identify takes a signature, keeps it for later calls and for the next page load', async () => {
+  it('identify takes a signature and keeps it for later calls, in memory only', async () => {
     const api = mockApi();
     client.configure({ apiKey: PK, declarative: false });
     await settle();
@@ -49,13 +49,48 @@ describe('user signatures', () => {
     await client.getCustomerInfo({ forceRefresh: true });
     expect(api.calls[api.calls.length - 1].headers[HEADER]).toBe(SIG);
 
-    const next = mockApi();
+    // Nothing about the signature is written to storage.
+    const stored = Object.keys(localStorage).map((k) => k + '=' + localStorage.getItem(k)).join('\n') + Object.keys(sessionStorage).join('\n');
+    expect(stored).not.toContain(SIG);
+    expect(stored).not.toContain('sig:');
+  });
+
+  it('after a reload without a signature: same user, cached entitlements, unsigned requests, one warning', async () => {
+    const required = (entitled: boolean) => mockApi((c) => {
+      if (c.path === '/config') return { json: { ...CONFIG, signed_user_ids_required: true }, etag: '"s"' };
+      if (!c.headers[HEADER] && c.path !== '/events') return { status: 401, json: { error: { code: 'user_signature_required', message: 'sign it' } } };
+      return undefined;
+    }, { entitled });
+    required(true);
+    client.configure({ apiKey: PK, declarative: false });
+    await settle();
+    await client.identify('u_7', undefined, { userSignature: SIG });
+    expect(client.hasEntitlement('pro')).toBe(true);
+
+    const next = required(true);
+    localStorage.removeItem(PREFIX + 'config'); // force a config read on the "new page"
     const reloaded = new TollwallClient();
-    reloaded.configure({ apiKey: PK, declarative: false });
+    reloaded.configure({ apiKey: PK, declarative: false }); // the site forgot to pass the signature
     await settle();
     expect(reloaded.appUserId).toBe('u_7');
+    expect(next.calls.some((c) => HEADER in c.headers)).toBe(false);
+    expect(reloaded.hasEntitlement('pro')).toBe(true); // from the cache
+    await expect(reloaded.getCustomerInfo({ forceRefresh: true })).rejects.toBeInstanceOf(UserSignatureError);
+    expect((await reloaded.getCustomerInfo()).active_entitlements).toEqual(['pro']);
+    expect((await reloaded.register('export')).outcome).toBe('allowed');
+    expect(warn.mock.calls.filter((c) => String(c[1]).includes('requires signed user ids')).length).toBe(1);
+    reloaded.destroy();
+  });
+
+  it('the next page load signs again when the site passes the signature', async () => {
+    mockApi();
+    client.configure({ apiKey: PK, appUserId: 'u_7', userSignature: SIG, declarative: false });
+    await settle();
+    const next = mockApi();
+    const reloaded = new TollwallClient();
+    reloaded.configure({ apiKey: PK, appUserId: 'u_7', userSignature: SIG, declarative: false });
     await reloaded.getCustomerInfo({ forceRefresh: true });
-    expect(next.calls.find((c) => c.path.startsWith('/customers/'))!.headers[HEADER]).toBe(SIG);
+    expect(next.calls.every((c) => c.headers[HEADER] === SIG)).toBe(true);
     reloaded.destroy();
   });
 
@@ -73,9 +108,7 @@ describe('user signatures', () => {
     const api = mockApi();
     client.configure({ apiKey: PK, appUserId: 'u_1', userSignature: SIG, declarative: false });
     await settle();
-    expect(localStorage.getItem(PREFIX + 'sig:u_1')).toBe(JSON.stringify(SIG));
     await client.reset();
-    expect(localStorage.getItem(PREFIX + 'sig:u_1')).toBeNull();
     expect(HEADER in api.calls[api.calls.length - 1].headers).toBe(false);
   });
 

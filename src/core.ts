@@ -84,9 +84,6 @@ export class TollwallClient {
       this.userId = String(options.appUserId);
       if (anon && !this.userId.startsWith(ANON)) merge = anon; // carry anonymous purchases over
       this.local.set('user', this.userId);
-      // An explicit id replaces whatever signature an earlier page load stored for it.
-      if (options.userSignature) this.local.set('sig:' + this.userId, String(options.userSignature));
-      else this.local.remove('sig:' + this.userId);
     } else if (stored) {
       this.userId = stored;
     } else {
@@ -94,6 +91,8 @@ export class TollwallClient {
       this.local.set('anon', this.userId);
     }
     this.loadUserCache();
+    // The signature lives in memory only: the site supplies it on every page load.
+    this.signature = options.appUserId && options.userSignature ? String(options.userSignature) : null;
     if (options.attributes) this.attrs = { ...this.attrs, ...options.attributes };
 
     if (typeof document !== 'undefined') {
@@ -129,7 +128,7 @@ export class TollwallClient {
     if (!id) throw new TollwallError('invalid_app_user_id', 'identify needs an app user id');
     const anon = this.local.get<string>('anon');
     // Without a new signature, keep the one this id already has; never send another id's.
-    const sig = options.userSignature || (id === this.userId ? this.signature : this.local.get<string>('sig:' + id));
+    const sig = options.userSignature || (id === this.userId ? this.signature : null);
     return this.identifyRequest(id, anon && !id.startsWith(ANON) ? anon : null, attributes, sig || null);
   }
 
@@ -213,7 +212,6 @@ export class TollwallClient {
     this.need();
     this.local.remove('info:' + this.userId);
     this.local.remove('attrs:' + this.userId);
-    this.local.remove('sig:' + this.userId);
     this.local.remove('user');
     this.signature = null;
     this.userId = ANON + uuid();
@@ -317,7 +315,6 @@ export class TollwallClient {
     const info = this.local.get<Cached<CustomerInfo>>('info:' + this.userId);
     this.info = info && info.data && info.data.app_user_id === this.userId ? info : null;
     this.attrs = this.local.get<Attributes>('attrs:' + this.userId) || {};
-    this.signature = this.local.get<string>('sig:' + this.userId);
   }
 
   /** Anonymous ids are unguessable and never signed. */
@@ -366,7 +363,6 @@ export class TollwallClient {
     if (anonymousId) body.anonymous_id = anonymousId;
     if (attributes) body.attributes = attributes;
     const res = await this.api.request<CustomerInfo>('POST', '/identify', body, { signature: id.startsWith(ANON) ? null : signature });
-    if (signature) this.local.set('sig:' + id, signature);
     if (this.userId !== id) {
       this.userId = id;
       this.infoFlight = null;
@@ -434,7 +430,7 @@ export class TollwallClient {
           this.config = { at: Date.now(), data, etag: res.etag || (cached && cached.etag) || null };
           if (data.signed_user_ids_required && !this.warnedUnsigned && !this.userId.startsWith(ANON) && !this.signature) {
             this.warnedUnsigned = true;
-            warn('This project requires signed user ids, but "' + this.userId + '" has no userSignature. Compute it on your server and pass it to configure() or identify().');
+            warn('This project requires signed user ids, but "' + this.userId + '" has no userSignature. Compute it on your server and pass it to configure() or identify() on every page load.');
           }
           this.local.set('config', this.config);
           return data;

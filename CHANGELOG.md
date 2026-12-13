@@ -12,7 +12,7 @@ Follows the TollWall API's security review. One breaking change: `management_url
   links are now minted on demand, short-lived and bound to the browser that opens them.
 - **Signed user ids:** `configure({ userSignature })`, `identify(id, attributes, { userSignature })`
   and `data-user-signature` on the script tag. The signature is sent as `X-Tollwall-User-Signature`
-  with every request for a named user. New `UserSignatureError` for `invalid_user_signature` and
+  with every request for a named user, and kept in memory only (pass it on every page load). New `UserSignatureError` for `invalid_user_signature` and
   `user_signature_required`; cached entitlements are left alone when it happens. A console warning
   (once) when the project requires signed ids and a named user has none.
 - **Events:** the unload flush uses `navigator.sendBeacon` (keepalive `fetch` as the fallback);

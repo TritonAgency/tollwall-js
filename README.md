@@ -98,7 +98,7 @@ Call once, as early as you can (the script tag does it for you when it has `data
 ### `await Tollwall.identify(appUserId, attributes?, { userSignature }?)`
 
 Switches to a known user after sign-in. Purchases made anonymously in this browser move to that
-user. The id (and its signature) is remembered until `reset()`.
+user. The id is remembered until `reset()`; the signature is not stored (see below).
 
 ### `await Tollwall.setAttributes({ … })`
 
@@ -241,8 +241,12 @@ await Tollwall.identify('u_123', { plan: 'team' }, { userSignature: '5f1d…' })
 > Whoever has it can impersonate every customer. If the signature is computed in the browser, it
 > protects nothing.
 
-The SDK sends the signature with every request for that user and keeps it in `localStorage` next to
-the id until `reset()`. When the project has "require signed user ids" turned on, requests for a
+The SDK sends the signature with every request for that user. It is kept **in memory only**, never
+in `localStorage`: supply it on every page load, through the script tag or `configure`. On a page
+load without it the SDK still knows the user and uses the entitlements it has cached, but its
+requests are unsigned.
+
+When the project has "require signed user ids" turned on, requests for a
 named user without a valid signature are refused: promises reject with a `UserSignatureError`
 (`invalid_user_signature` or `user_signature_required`), entitlements already cached in the browser
 stay as they are, and the SDK logs one console warning when a named user has no signature at all.
@@ -281,14 +285,14 @@ version, use the immutable copy under `/v/<version>/` with its hash:
 
 ```html
 <script src="https://js.tollwall.com/v/0.2.0/tollwall.js"
-        integrity="sha384-UbqeiHrAIM3o83y06r1Rm6dcK8L2LoP6vwvi26PyWgbOlEtyh7/IcNK1NaFTXAvl"
+        integrity="sha384-mwzKg2LR6zsmrNgZ/HjfWXIdSDqL9kTtBPXPt5jpgPGVBVDERwd5V69J5yy09Iq9"
         crossorigin="anonymous" data-api-key="tw_pk_live_…" defer></script>
 ```
 
 | File | `integrity` |
 |---|---|
-| `/v/0.2.0/tollwall.js` | `sha384-UbqeiHrAIM3o83y06r1Rm6dcK8L2LoP6vwvi26PyWgbOlEtyh7/IcNK1NaFTXAvl` |
-| `/v/0.2.0/tollwall.esm.js` | `sha384-YKcrPC9XWrR//XZIBJx8Z8l+iiyNkMdCQ8M1pRLqvK91k9wpoqfCtpHWYqlcHH2s` |
+| `/v/0.2.0/tollwall.js` | `sha384-mwzKg2LR6zsmrNgZ/HjfWXIdSDqL9kTtBPXPt5jpgPGVBVDERwd5V69J5yy09Iq9` |
+| `/v/0.2.0/tollwall.esm.js` | `sha384-qaPxt/HMW3iJs56LdDP4EJXofAGciIJ++2vgau2Injy42bcIqoHCr2Tfu8kz2Fcm` |
 | `/v/0.1.1/tollwall.js` | `sha384-UUimFn+rKkOLQgH5Fq5zrRah/myuHV3vxWocqYo8XJIRAGJ3wv//4DhxZsrzCVZw` |
 | `/v/0.1.1/tollwall.esm.js` | `sha384-AhbGC4ZKF5jqVjrRinTZPBjmhWw+X/Y9q2QTVhvUPUyLN2a0oIbAbBHAPpmRAEML` |
 | `/v/0.1.0/tollwall.js` | `sha384-IMcIOfVqDQgLE9YSVnN+NT6Q36rJKwlRWTnn2TQb3PAokCvwGqKvHdFWTZfXBOvO` |
@@ -297,8 +301,8 @@ version, use the immutable copy under `/v/<version>/` with its hash:
 ## What is stored in the browser
 
 `localStorage`, under keys starting with `tollwall:`: the anonymous or identified user id, the
-customer attributes you set, the user signature you passed, the cached SDK config (revalidated with its ETag) and the cached
-CustomerInfo. `sessionStorage` briefly holds what was being bought during a Stripe redirect.
+customer attributes you set, the cached SDK config (revalidated with its ETag) and the cached
+CustomerInfo. The user signature is never stored. `sessionStorage` briefly holds what was being bought during a Stripe redirect.
 No cookies.
 
 The SDK reports paywall analytics (placement registered, paywall opened, purchase started…) to
