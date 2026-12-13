@@ -2,6 +2,11 @@
 
 All notable changes to the TollWall web SDK. Versions follow [semantic versioning](https://semver.org).
 
+## 0.1.1 - 2026-12-13
+
+- Site only: the landing and demo pages are served with `Cache-Control: no-transform`, so nothing
+  in front of the site adds scripts to them. No SDK code changes.
+
 ## 0.1.0 - 2026-12-13
 
 First release.
