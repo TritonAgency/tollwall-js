@@ -1,0 +1,91 @@
+name: Deploy
+
+# Merge to main -> production (js.tollwall.com). Production only; there is no dev environment.
+# Credentials: secrets CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      NODE_OPTIONS: --max-old-space-size=1024
+      SITE_URL: https://js.tollwall.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Bundle size (12 kB gzip limit)
+        run: npm run size
+      - name: Released files are unchanged
+        run: npm run release:check
+
+      - name: Check Cloudflare credentials are available
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets:$missing. They must be visible to this repository (Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+
+      - name: Deploy
+        run: npx --yes wrangler@4 deploy
+
+      # The custom domain's certificate can take a few minutes on the very first deploy.
+      - name: Smoke test (live)
+        run: |
+          set -u
+          version=$(node -p "require('./package.json').version")
+          has() { grep -qi "$1" /tmp/headers.txt; }
+          for i in $(seq 1 30); do
+            fail=""
+            sdk=$(curl -sS -D /tmp/headers.txt -o /tmp/sdk.js -w '%{http_code}' "$SITE_URL/v1/tollwall.js?smoke=$GITHUB_SHA-$i" || true)
+            [ "$sdk" = "200" ] || fail="$fail sdk=$sdk"
+            if [ "$sdk" = "200" ]; then
+              grep -q "TollWall web SDK v$version " /tmp/sdk.js || fail="$fail version"
+              has '^content-type: text/javascript' || fail="$fail content-type"
+              has '^cache-control: public, max-age=300, stale-while-revalidate=86400' || fail="$fail cache-control"
+              has '^access-control-allow-origin: \*' || fail="$fail cors"
+              has '^x-content-type-options: nosniff' || fail="$fail nosniff"
+            fi
+            pinned=$(curl -sS -D /tmp/headers.txt -o /tmp/pinned.js -w '%{http_code}' "$SITE_URL/v/$version/tollwall.js" || true)
+            [ "$pinned" = "200" ] || fail="$fail pinned=$pinned"
+            if [ "$pinned" = "200" ]; then
+              has '^cache-control: public, max-age=31536000, immutable' || fail="$fail pinned-cache"
+              cmp -s /tmp/pinned.js "releases/$version/tollwall.js" || fail="$fail pinned-bytes"
+            fi
+            for path in /v1/tollwall.esm.js /v1/tollwall.d.ts /v1/tollwall.js.map /demo /demo/demo.js /; do
+              code=$(curl -sS -o /tmp/body -w '%{http_code}' "$SITE_URL$path" || true)
+              [ "$code" = "200" ] || fail="$fail $path=$code"
+            done
+            curl -sS "$SITE_URL/demo" | grep -q 'data-api-key="tw_pk_test_' || fail="$fail demo-key"
+            if [ -z "$fail" ]; then
+              echo "Live: $SITE_URL/v1/tollwall.js is v$version with the right headers; /demo and / are up."; exit 0
+            fi
+            echo "waiting ($i):$fail"; sleep 10
+          done
+          echo "::error::Smoke test failed:$fail"; exit 1

@@ -1,0 +1,46 @@
+# js.tollwall.com response headers (Cloudflare Workers static assets).
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# The latest build: short cache so fixes reach every site within minutes.
+/v1/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  Cross-Origin-Resource-Policy: cross-origin
+  Timing-Allow-Origin: *
+
+# Released versions never change.
+/v/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=31536000, immutable
+  Cross-Origin-Resource-Policy: cross-origin
+  Timing-Allow-Origin: *
+
+/v1/*.js
+  Content-Type: text/javascript; charset=utf-8
+/v/*.js
+  Content-Type: text/javascript; charset=utf-8
+/v1/*.map
+  Content-Type: application/json; charset=utf-8
+/v/*.map
+  Content-Type: application/json; charset=utf-8
+/v1/*.d.ts
+  Content-Type: text/plain; charset=utf-8
+/v/*.d.ts
+  Content-Type: text/plain; charset=utf-8
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*
+  Cache-Control: public, max-age=300
+
+# The pages run under the exact policy the README documents for customer sites, plus what the
+# pages themselves need (their own stylesheet, fonts and script).
+/
+  Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Cache-Control: public, max-age=300
+/demo
+  Content-Security-Policy: default-src 'none'; script-src https://js.tollwall.com; connect-src https://api.tollwall.com; frame-src https://pay.tollwall.com; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Cache-Control: public, max-age=300

@@ -1,0 +1,40 @@
+{
+  "name": "@tollwall/js",
+  "version": "0.1.0",
+  "description": "TollWall web SDK: paywalls and entitlements for websites and no-code site builders",
+  "license": "MIT",
+  "author": "Triton Agency",
+  "homepage": "https://tollwall.com/docs",
+  "repository": { "type": "git", "url": "git+https://github.com/TritonAgency/tollwall-js.git" },
+  "keywords": ["paywall", "subscriptions", "entitlements", "tollwall", "webflow", "framer", "no-code"],
+  "type": "module",
+  "main": "./dist/tollwall.esm.js",
+  "module": "./dist/tollwall.esm.js",
+  "browser": "./dist/tollwall.esm.js",
+  "unpkg": "./dist/tollwall.js",
+  "jsdelivr": "./dist/tollwall.js",
+  "types": "./dist/tollwall.d.ts",
+  "exports": {
+    ".": { "types": "./dist/tollwall.d.ts", "import": "./dist/tollwall.esm.js", "default": "./dist/tollwall.esm.js" },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "README.md", "LICENSE", "CHANGELOG.md"],
+  "sideEffects": false,
+  "publishConfig": { "access": "public" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "size": "node scripts/size.mjs",
+    "release": "node scripts/release.mjs",
+    "release:check": "node scripts/release.mjs --check",
+    "check": "npm run typecheck && npm test && npm run build && npm run size && npm run release:check"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "happy-dom": "^15.11.7",
+    "typescript": "5.9.3",
+    "vitest": "^2.1.8"
+  }
+}

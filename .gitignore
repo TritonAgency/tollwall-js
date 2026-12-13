@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.site/
+.wrangler/
+*.log
+.env*
+.dev.vars
+e2e/out/

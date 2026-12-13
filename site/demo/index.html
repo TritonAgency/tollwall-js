@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/demo.css">
+<title>Live demo · TollWall web SDK</title>
+<meta name="description" content="A live demo of the TollWall web SDK: metered articles, a gated export button, show-if and hide-if blocks, and a test purchase with no real charge.">
+<script src="/v1/tollwall.js" data-api-key="tw_pk_test_xtqeuc5ht7ng3wstrqtmt5gmzcd6z4gl" defer></script>
+<script src="/demo/demo.js" defer></script>
+</head>
+<body>
+<div class="sheet">
+  <header class="top">
+    <a class="brand" href="/" aria-label="TollWall web SDK"><svg viewBox="0 0 34 34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="13" height="6" rx="1.5" fill="#FF6B35"/><rect x="18" y="6" width="14" height="6" rx="1.5" fill="#FFD447"/><rect x="2" y="15" width="8" height="6" rx="1.5" fill="#2ED3A6"/><rect x="24" y="15" width="8" height="6" rx="1.5" fill="#FF6B35"/><rect x="2" y="24" width="14" height="6" rx="1.5" fill="#FFD447"/><rect x="19" y="24" width="13" height="6" rx="1.5" fill="#2ED3A6"/><path d="M12 21.5 22.5 14" stroke-width="4.4" stroke-linecap="round"/><path d="M12 21.5 22.5 14" stroke="#FF6B35" stroke-width="2.4" stroke-linecap="round"/></svg><span>Toll<span class="wall">Wall</span></span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="https://tollwall.com/docs">Docs</a>
+      <a class="opt" href="https://github.com/TritonAgency/tollwall-js">GitHub</a>
+      <span class="chip tilt">Test mode</span>
+    </nav>
+  </header>
+  <hr class="rule">
+
+  <section class="hero">
+    <p class="label"><b>Web SDK</b> · Live demo · v__VERSION__</p>
+    <h1>Five articles. Two are <mark>free</mark>.</h1>
+    <p class="lede">Open the third one and the toll gate comes down. Buy Plus with a test purchase (no card, no charge) and it lifts for everything on this page.</p>
+  </section>
+  <hr class="rule">
+
+  <main class="layout">
+    <div class="col">
+      <section aria-labelledby="h-articles">
+        <div class="sec-head">
+          <h2 id="h-articles">The reading list</h2>
+          <span class="label">Placement · read_article</span>
+        </div>
+        <ol class="articles" id="articles"></ol>
+      </section>
+
+      <section class="card reader" id="reader" aria-live="polite" aria-labelledby="h-reader">
+        <span class="label" id="reader-label">Reader</span>
+        <h3 id="h-reader" hidden></h3>
+        <div class="body" id="reader-body"><p class="empty">Pick an article. The first two open for everyone; from the third on, the rule <code>params.article_index ≥ 3</code> asks for the <code>pro</code> entitlement.</p></div>
+      </section>
+    </div>
+
+    <aside class="col side" aria-label="Your access">
+      <section class="card">
+        <span class="label">Your access · show-if / hide-if</span>
+        <div class="gate" data-tollwall-hide-if="pro" id="state-free">
+          <svg viewBox="0 0 112 92" role="img" aria-label="Toll gate with the barrier down" fill="none" stroke-width="1.5"><path class="ink" d="M4 80h104M10 80v5M102 80v5" stroke-linecap="round"/><rect class="ink paper" x="14" y="36" width="14" height="44" rx="3"/><circle class="ink" cx="21" cy="24" r="6.5" fill="#FF6B35"/><g class="ink"><rect x="22" y="43.5" width="82" height="9" rx="4.5" fill="#FF6B35"/><path class="paper" d="M42 43.5h9v9h-9zM62 43.5h9v9h-9zM82 43.5h9v9h-9z"/></g><circle class="fill-ink" cx="24" cy="48" r="3.5"/></svg>
+          <div><span class="chip plain">Free plan</span><h3>Barrier down</h3><p>Articles 3 to 5 and the export are behind the paywall.</p></div>
+        </div>
+        <div class="gate" data-tollwall-show-if="pro" id="state-pro" hidden>
+          <svg viewBox="0 0 112 92" role="img" aria-label="Toll gate with the barrier up" fill="none" stroke-width="1.5"><path class="ink" d="M4 80h104M10 80v5M102 80v5" stroke-linecap="round"/><rect class="ink paper" x="14" y="36" width="14" height="44" rx="3"/><circle class="ink" cx="21" cy="24" r="6.5" fill="#2ED3A6"/><g class="ink" transform="rotate(-38 24 48)"><rect x="22" y="43.5" width="82" height="9" rx="4.5" fill="#FF6B35"/><path class="paper" d="M42 43.5h9v9h-9zM62 43.5h9v9h-9zM82 43.5h9v9h-9z"/></g><circle class="fill-ink" cx="24" cy="48" r="3.5"/><path d="M52 80h48" stroke="#2ED3A6" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"/></svg>
+          <div><span class="chip mint">Plus active</span><h3>Barrier up</h3><p>Everything on this page is open. Thanks for the pretend money.</p></div>
+        </div>
+      </section>
+
+      <section class="card actions" aria-label="Actions">
+        <div class="action">
+          <span class="label">Declarative gate</span>
+          <a class="btn primary" id="export" href="/demo/reading-list.txt" download="tollwall-reading-list.txt" data-tollwall-placement="export" data-tollwall-params='{"format":"txt"}'>Export reading list</a>
+          <span class="anno">data-tollwall-placement="export"</span>
+          <p>A plain download link. The SDK holds the click until the placement allows it.</p>
+          <p class="toast" id="export-toast" role="status"></p>
+        </div>
+        <div class="action">
+          <span class="label">Purchases</span>
+          <div class="row">
+            <button class="btn" type="button" id="restore" data-tollwall-action="restore">Restore</button>
+            <button class="btn" type="button" id="reset">Reset demo user</button>
+          </div>
+          <span class="anno">data-tollwall-action="restore"</span>
+          <p class="toast" id="action-toast" role="status"></p>
+          <p class="note">Test subscriptions run on a fast clock: a month lasts 5 minutes, and the subscription ends after 6 renewals. Watch the readout change on its own.</p>
+        </div>
+      </section>
+
+      <section class="codeblock readout" aria-label="CustomerInfo readout">
+        <div class="label"><span>CustomerInfo · live</span><span id="readout-time">waiting</span></div>
+        <dl>
+          <dt>app user</dt><dd id="readout-user">…</dd>
+          <dt>hasEntitlement('pro')</dt><dd id="readout-entitled">…</dd>
+        </dl>
+        <pre id="readout-json" tabindex="0" aria-label="CustomerInfo JSON">loading…</pre>
+        <pre class="log dim" id="readout-log" tabindex="0" aria-label="SDK event log">events will show up here</pre>
+      </section>
+    </aside>
+  </main>
+  <hr class="rule">
+
+  <section class="wired" aria-labelledby="h-wired">
+    <h2 id="h-wired">How this page is <mark>wired</mark></h2>
+    <div class="codeblock">
+      <div class="label"><span>01 · Script tag</span></div>
+<pre>&lt;script defer
+ src="https://js.tollwall.com/v1/tollwall.js"
+ data-api-key="<span class="hl">tw_pk_test_…</span>"&gt;
+&lt;/script&gt;</pre>
+    </div>
+    <div class="codeblock">
+      <div class="label"><span>02 · An article</span></div>
+<pre>Tollwall.register(
+  <span class="ok">'read_article'</span>,
+  { article_index: 3 },
+  () =&gt; openArticle(3)
+);</pre>
+    </div>
+    <div class="codeblock">
+      <div class="label"><span>03 · No-code attributes</span></div>
+<pre>&lt;a href="/list.txt" download
+   <span class="ok">data-tollwall-placement="export"</span>&gt;…&lt;/a&gt;
+&lt;div <span class="ok">data-tollwall-show-if="pro"</span>&gt;…&lt;/div&gt;
+&lt;div <span class="ok">data-tollwall-hide-if="pro"</span>&gt;…&lt;/div&gt;</pre>
+    </div>
+  </section>
+
+  <footer class="foot label">
+    <span>TollWall web SDK · v__VERSION__ · demo project in test mode</span>
+    <span><a href="/">js.tollwall.com</a> · <a href="https://tollwall.com/docs">Docs</a></span>
+  </footer>
+</div>
+</body>
+</html>
