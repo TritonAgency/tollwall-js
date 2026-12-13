@@ -90,6 +90,16 @@ async function flow(browser) {
   assert(await page.isVisible('#state-pro') && !(await page.isVisible('#state-free')), 'show-if / hide-if blocks flipped');
   assert(await page.evaluate(() => document.documentElement.classList.contains('tollwall-entitled-pro') && document.documentElement.style.overflow === '' && !document.querySelector('.sheet').inert), '<html> has tollwall-entitled-pro, page unlocked');
 
+  assert(await page.isVisible('#manage'), 'the "Manage subscription" button appears once entitled');
+  const [managePage] = await Promise.all([context.waitForEvent('page', { timeout: 20000 }), page.click('#manage')]);
+  await managePage.waitForURL(/^https:\/\/pay\.tollwall\.com\/manage\/ms_/, { timeout: 20000 });
+  await managePage.waitForLoadState('load');
+  const manageText = await managePage.locator('body').innerText();
+  assert(/Plus yearly/i.test(manageText), 'manage link opens a working subscription page for the anonymous test buyer (shows Plus yearly)');
+  assert(await managePage.evaluate(() => window.opener === null), 'the manage tab has no opener');
+  await managePage.close();
+  await page.bringToFront();
+
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#export')]);
   assert(download.suggestedFilename() === 'tollwall-reading-list.txt', 'declarative export link downloads once entitled');
 
@@ -126,6 +136,29 @@ async function flow(browser) {
   await paywall(page).locator('body').press('Escape');
   await page.waitForSelector(overlay, { state: 'detached', timeout: 20000 });
   assert(true, 'Esc inside the paywall closes it');
+
+  // Esc with the focus on the host page, outside the frame: the SDK closes a closable paywall.
+  await openPaywall(page, 5);
+  await page.evaluate(() => { const f = document.querySelector('[data-tollwall-ui]').shadowRoot.querySelector('iframe'); f.blur(); window.focus(); });
+  assert(await page.evaluate(() => { const r = document.querySelector('[data-tollwall-ui]').shadowRoot; return !r.activeElement; }), 'focus moved out of the paywall frame');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(overlay, { state: 'detached', timeout: 20000 });
+  assert(!(await page.getAttribute('#reader', 'data-open-index')), 'Esc on the host closes the closable paywall (article stays shut)');
+
+  // Page hidden -> the queued events leave with navigator.sendBeacon and ?pk=.
+  await page.click('#articles [data-index="2"]');
+  await page.waitForSelector('#reader[data-open-index="2"]');
+  const [beacon] = await Promise.all([
+    page.waitForResponse((r) => /\/v1\/sdk\/events\?pk=tw_pk_test_/.test(r.url()), { timeout: 20000 }),
+    page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.visibilityState;
+    }),
+  ]);
+  const beaconReq = beacon.request();
+  assert(beacon.status() === 200 || beacon.status() === 202, `sendBeacon flush accepted by the API (${beacon.status()})`);
+  assert(beaconReq.resourceType() === 'ping' && !beaconReq.headers().authorization, 'it was a beacon: no Authorization header, key in the query string');
 
   await page.waitForTimeout(2500); // let the event batch go out
   const foreign = [...hosts].filter((h) => !ALLOWED_HOSTS.includes(h));
@@ -164,7 +197,7 @@ async function screenshots(browser) {
       await page.mouse.move(0, 0);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForTimeout(300);
-      await shot('demo-entitled', { fullPage: width === 390 });
+      await shot('demo-entitled', { fullPage: true });
       await context.close();
       console.log(`  shots ${width}px ${scheme}`);
     }

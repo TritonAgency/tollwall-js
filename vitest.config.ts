@@ -11,6 +11,7 @@ export default defineConfig({
       happyDOM: { url: 'https://example.test/page', settings: { disableIframePageLoading: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true } },
     },
     include: ['test/**/*.test.ts'],
+    setupFiles: ['test/setup.ts'],
     restoreMocks: true,
     // happy-dom logs every iframe it was told not to load.
     onConsoleLog: (log) => (log.includes('Iframe page loading is disabled') ? false : undefined),

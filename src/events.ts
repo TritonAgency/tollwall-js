@@ -7,13 +7,16 @@ export interface SdkEvent {
 }
 
 const MAX_BATCH = 50;
+const MAX_PARAMS_BYTES = 1000; // the API allows 1 kB
+const MAX_BODY_BYTES = 120 * 1024; // the API allows 128 kB
+const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
 const FLUSH_MS = 2000;
 
 export class EventQueue {
   private queue: SdkEvent[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private api: ApiClient, private userId: () => string) {}
+  constructor(private api: ApiClient, private userId: () => string, private signature: () => string | null = () => null) {}
 
   track(name: string, fields: Omit<SdkEvent, 'name' | 'at'> = {}): void {
     const ev: SdkEvent = { name, at: new Date().toISOString() };
@@ -21,8 +24,8 @@ export class EventQueue {
       const v = fields[k];
       if (v !== undefined && v !== null) (ev as unknown as Record<string, unknown>)[k] = v;
     }
-    // The API caps params at 2 kB; drop oversized ones rather than lose the event.
-    if (ev.params && JSON.stringify(ev.params).length > 1800) delete ev.params;
+    // Oversized params are dropped rather than the event.
+    if (ev.params && bytes(ev.params) > MAX_PARAMS_BYTES) delete ev.params;
     this.queue.push(ev);
     if (this.queue.length >= 20) void this.flush();
     else if (!this.timer) this.timer = setTimeout(() => void this.flush(), FLUSH_MS);
@@ -36,16 +39,22 @@ export class EventQueue {
   }
 
   /**
-   * Sends what is queued. `unload` uses a keepalive request so it survives the page going away
-   * (the API authenticates with a header, which `navigator.sendBeacon` cannot send).
+   * Sends what is queued. `unload` (the page is going away) uses `navigator.sendBeacon`, falling
+   * back to a keepalive request. Nothing is ever retried: a failed batch, and events the API
+   * reports as dropped (`202 { accepted, dropped }`, the project's daily cap), are gone.
    */
   async flush(unload = false): Promise<void> {
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     while (this.queue.length) {
       const batch = this.queue.splice(0, MAX_BATCH);
+      const body: Record<string, unknown> = { app_user_id: this.userId(), events: batch };
+      const sig = this.signature();
+      if (sig) body.user_signature = sig; // a beacon has no headers
+      while (batch.length > 1 && bytes(body) > MAX_BODY_BYTES) this.queue.unshift(batch.pop() as SdkEvent);
+      if (unload && this.api.beacon('/events', body)) continue;
       try {
-        await this.api.request('POST', '/events', { app_user_id: this.userId(), events: batch }, { keepalive: unload, timeoutMs: 8000 });
-      } catch { /* analytics never break the page; the batch is dropped */ }
+        await this.api.request('POST', '/events', body, { keepalive: unload, timeoutMs: 8000 });
+      } catch { /* analytics never break the page */ }
     }
   }
 }

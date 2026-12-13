@@ -3,8 +3,9 @@ import { isHttpsUrl, isTrustedMessage, parseBridgeMessage } from '../src/message
 
 describe('parseBridgeMessage', () => {
   it('accepts the five message types', () => {
-    expect(parseBridgeMessage({ v: 1, type: 'ready' })).toEqual({ type: 'ready', closable: null });
-    expect(parseBridgeMessage({ v: 1, type: 'ready', close: false })).toEqual({ type: 'ready', closable: false });
+    expect(parseBridgeMessage({ v: 1, type: 'ready' })).toEqual({ type: 'ready', closable: null, gated: null });
+    expect(parseBridgeMessage({ v: 1, type: 'ready', close_button: false, gated: true })).toEqual({ type: 'ready', closable: false, gated: true });
+    expect(parseBridgeMessage({ v: 1, type: 'ready', close_button: 'yes', gated: 1 })).toEqual({ type: 'ready', closable: null, gated: null });
     expect(parseBridgeMessage({ v: 1, type: 'purchase', product_identifier: 'plus_monthly' })).toEqual({ type: 'purchase', product_identifier: 'plus_monthly' });
     expect(parseBridgeMessage({ v: 1, type: 'restore' })).toEqual({ type: 'restore' });
     expect(parseBridgeMessage({ v: 1, type: 'close' })).toEqual({ type: 'close' });

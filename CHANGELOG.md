@@ -2,6 +2,27 @@
 
 All notable changes to the TollWall web SDK. Versions follow [semantic versioning](https://semver.org).
 
+## 0.2.0 - 2026-12-13
+
+Follows the TollWall API's security review. One breaking change: `management_url`.
+
+- **Removed:** `CustomerInfo.management_url` (the API no longer returns it; the field stays in the
+  types as always-undefined and deprecated for this version). Use the new
+  `Tollwall.getManageUrl()`, `Tollwall.openManage()` or `data-tollwall-action="manage"`: manage
+  links are now minted on demand, short-lived and bound to the browser that opens them.
+- **Signed user ids:** `configure({ userSignature })`, `identify(id, attributes, { userSignature })`
+  and `data-user-signature` on the script tag. The signature is sent as `X-Tollwall-User-Signature`
+  with every request for a named user, and kept in memory only (pass it on every page load). New `UserSignatureError` for `invalid_user_signature` and
+  `user_signature_required`; cached entitlements are left alone when it happens. A console warning
+  (once) when the project requires signed ids and a named user has none.
+- **Events:** the unload flush uses `navigator.sendBeacon` (keepalive `fetch` as the fallback);
+  events the API reports as dropped are not retried; `params` over 1 kB are left out.
+- **Paywall:** Esc pressed outside the paywall frame closes a paywall that has a close button and
+  never one that does not (from the `ready` message, else the config's `close_button`).
+- An empty CustomerInfo (served when a project is at its daily cap of new customers) reads as
+  "no entitlements".
+- Demo: "Manage subscription" button for entitled visitors.
+
 ## 0.1.1 - 2026-12-13
 
 - Site only: the landing and demo pages are served with `Cache-Control: no-transform`, so nothing
