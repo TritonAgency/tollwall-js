@@ -245,6 +245,8 @@ npm run build && node scripts/serve.mjs    # http://localhost:8788/demo
 node e2e/live.cjs    # end-to-end against the live demo (needs Playwright + Chromium)
 ```
 
+The hosted copy at js.tollwall.com is deployed from tagged releases.
+
 The placement evaluator is pinned by fixtures shared across all TollWall SDKs
 (`test/fixtures/placements.json`). See [CLAUDE.md](CLAUDE.md) for the layout and the release steps.
 

@@ -1,4 +1,4 @@
-# js.tollwall.com response headers (Cloudflare Workers static assets).
+# js.tollwall.com response headers (static-asset `_headers` format).
 
 /*
   X-Content-Type-Options: nosniff

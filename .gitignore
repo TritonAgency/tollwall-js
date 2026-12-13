@@ -1,7 +1,6 @@
 node_modules/
 dist/
 .site/
-.wrangler/
 *.log
 .env*
 .dev.vars
