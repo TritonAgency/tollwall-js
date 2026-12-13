@@ -280,15 +280,15 @@ a constructable stylesheet inside a shadow root, so `style-src` needs nothing fo
 version, use the immutable copy under `/v/<version>/` with its hash:
 
 ```html
-<script src="https://js.tollwall.com/v/0.1.1/tollwall.js"
-        integrity="sha384-UUimFn+rKkOLQgH5Fq5zrRah/myuHV3vxWocqYo8XJIRAGJ3wv//4DhxZsrzCVZw"
+<script src="https://js.tollwall.com/v/0.2.0/tollwall.js"
+        integrity="sha384-UbqeiHrAIM3o83y06r1Rm6dcK8L2LoP6vwvi26PyWgbOlEtyh7/IcNK1NaFTXAvl"
         crossorigin="anonymous" data-api-key="tw_pk_live_…" defer></script>
 ```
 
 | File | `integrity` |
 |---|---|
-| `/v/0.2.0/tollwall.js` (not released yet) | `sha384-UbqeiHrAIM3o83y06r1Rm6dcK8L2LoP6vwvi26PyWgbOlEtyh7/IcNK1NaFTXAvl` |
-| `/v/0.2.0/tollwall.esm.js` (not released yet) | `sha384-YKcrPC9XWrR//XZIBJx8Z8l+iiyNkMdCQ8M1pRLqvK91k9wpoqfCtpHWYqlcHH2s` |
+| `/v/0.2.0/tollwall.js` | `sha384-UbqeiHrAIM3o83y06r1Rm6dcK8L2LoP6vwvi26PyWgbOlEtyh7/IcNK1NaFTXAvl` |
+| `/v/0.2.0/tollwall.esm.js` | `sha384-YKcrPC9XWrR//XZIBJx8Z8l+iiyNkMdCQ8M1pRLqvK91k9wpoqfCtpHWYqlcHH2s` |
 | `/v/0.1.1/tollwall.js` | `sha384-UUimFn+rKkOLQgH5Fq5zrRah/myuHV3vxWocqYo8XJIRAGJ3wv//4DhxZsrzCVZw` |
 | `/v/0.1.1/tollwall.esm.js` | `sha384-AhbGC4ZKF5jqVjrRinTZPBjmhWw+X/Y9q2QTVhvUPUyLN2a0oIbAbBHAPpmRAEML` |
 | `/v/0.1.0/tollwall.js` | `sha384-IMcIOfVqDQgLE9YSVnN+NT6Q36rJKwlRWTnn2TQb3PAokCvwGqKvHdFWTZfXBOvO` |

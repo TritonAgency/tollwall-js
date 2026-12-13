@@ -2,7 +2,7 @@
 
 All notable changes to the TollWall web SDK. Versions follow [semantic versioning](https://semver.org).
 
-## 0.2.0 - unreleased
+## 0.2.0 - 2026-12-13
 
 Follows the TollWall API's security review. One breaking change: `management_url`.
 
