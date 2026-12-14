@@ -49,7 +49,8 @@ or `site/` (the hosted copy only ever serves a tagged release):
 1. Bump `version` in `package.json`, add a `CHANGELOG.md` entry.
 2. `npm run build && npm run release` (writes `releases/<version>/` and prints the SRI hashes).
 3. Update the SRI table and the pinned snippet in `README.md`.
-4. PR, squash merge, then tag `v<version>` on `main`. Never move a tag.
+4. PR, squash merge, then tag `v<version>` on `main`. Never move a tag. The tag also publishes
+   `@tollwall/js` to npm (`.github/workflows/publish.yml`).
 
 This repo does not deploy and holds no deploy credentials. The hosted copy at js.tollwall.com is
 deployed from tagged releases.
