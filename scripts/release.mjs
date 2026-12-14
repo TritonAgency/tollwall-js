@@ -20,7 +20,7 @@ if (check) {
     process.exit(1);
   }
   const readme = readFileSync(url('README.md'), 'utf8');
-  const missing = ['tollwall.js', 'tollwall.esm.js'].map((f) => sri(readFileSync(url(`${dir}/${f}`)))).filter((h) => !readme.includes(h));
+  const missing = ['tollwall.js', 'tollwall.esm.js', 'server.esm.js'].map((f) => sri(readFileSync(url(`${dir}/${f}`)))).filter((h) => !readme.includes(h));
   if (missing.length) { console.error(`README.md lacks the SRI hash(es) of v${version}: ${missing.join(' ')}`); process.exit(1); }
   console.log(`${dir}/ matches the build and the README hashes.`);
 } else {
@@ -29,5 +29,5 @@ if (check) {
   if (tagged) { console.error(`v${version} is tagged and immutable. Bump the version first.`); process.exit(1); }
   mkdirSync(url(dir), { recursive: true });
   for (const f of FILES) cpSync(url(`dist/${f}`), url(`${dir}/${f}`));
-  for (const f of ['tollwall.js', 'tollwall.esm.js']) console.log(`/v/${version}/${f}  ${sri(readFileSync(url(`${dir}/${f}`)))}`);
+  for (const f of ['tollwall.js', 'tollwall.esm.js', 'server.esm.js']) console.log(`/v/${version}/${f}  ${sri(readFileSync(url(`${dir}/${f}`)))}`);
 }

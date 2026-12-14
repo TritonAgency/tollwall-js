@@ -2,6 +2,8 @@
 //   dist/tollwall.js       IIFE, global `Tollwall`, minified (the script-tag build)
 //   dist/tollwall.esm.js   ES module
 //   dist/tollwall.d.ts     types (one file)
+//   dist/server.esm.js     server-side helpers (`@tollwall/js/server`: verifyWebhook), ES module
+//   dist/server.d.ts       its types
 //   .site/v1/*             the latest build          (short cache)
 //   .site/v/<semver>/*     every release in releases/ (immutable)
 import { build } from 'esbuild';
@@ -15,7 +17,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const at = (...p) => join(root, ...p);
 const pkg = JSON.parse(readFileSync(at('package.json'), 'utf8'));
 const version = pkg.version;
-export const FILES = ['tollwall.js', 'tollwall.js.map', 'tollwall.esm.js', 'tollwall.esm.js.map', 'tollwall.d.ts'];
+export const FILES = ['tollwall.js', 'tollwall.js.map', 'tollwall.esm.js', 'tollwall.esm.js.map', 'tollwall.d.ts', 'server.esm.js', 'server.esm.js.map', 'server.d.ts'];
 export const sri = (buf) => 'sha384-' + createHash('sha384').update(buf).digest('base64');
 
 const common = {
@@ -45,8 +47,11 @@ function bundleTypes() {
     strip('types'), strip('evaluate'), strip('core'), strip('index'),
     'export as namespace Tollwall;', '',
   ].join('\n\n');
+  const server = [`// TollWall server helpers v${version} (@tollwall/js/server): type declarations. https://tollwall.com/docs/webhooks`, strip('server'), ''].join('\n\n');
   rmSync(tmp, { recursive: true, force: true });
   writeFileSync(at('dist', 'tollwall.d.ts'), out);
+  writeFileSync(at('dist', 'server.d.ts'), server);
+  execFileSync(process.execPath, [at('node_modules', 'typescript', 'bin', 'tsc'), '--noEmit', '--strict', '--target', 'ES2019', '--lib', 'ES2020,DOM', at('dist', 'server.d.ts')], { stdio: 'inherit' });
   // The bundled file must stand on its own.
   execFileSync(process.execPath, [at('node_modules', 'typescript', 'bin', 'tsc'), '--noEmit', '--strict', '--target', 'ES2019', '--lib', 'ES2020,DOM', at('dist', 'tollwall.d.ts')], { stdio: 'inherit' });
 }
@@ -56,6 +61,8 @@ export async function buildSdk() {
   mkdirSync(at('dist'), { recursive: true });
   await build({ ...common, entryPoints: [at('src', 'global.ts')], outfile: at('dist', 'tollwall.js'), format: 'iife', minify: true });
   await build({ ...common, entryPoints: [at('src', 'index.ts')], outfile: at('dist', 'tollwall.esm.js'), format: 'esm', minify: true });
+  // Not minified: merchants read what verifies their webhooks.
+  await build({ ...common, banner: { js: `/*! TollWall server helpers v${version} | MIT License | https://tollwall.com/docs/webhooks */` }, entryPoints: [at('src', 'server.ts')], outfile: at('dist', 'server.esm.js'), format: 'esm', target: ['es2020'] });
   bundleTypes();
 }
 

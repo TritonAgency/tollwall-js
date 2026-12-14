@@ -1,6 +1,6 @@
 {
   "name": "@tollwall/js",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "TollWall web SDK: paywalls and entitlements for websites and no-code site builders",
   "license": "MIT",
   "author": "Triton Agency",
@@ -16,6 +16,7 @@
   "types": "./dist/tollwall.d.ts",
   "exports": {
     ".": { "types": "./dist/tollwall.d.ts", "import": "./dist/tollwall.esm.js", "default": "./dist/tollwall.esm.js" },
+    "./server": { "types": "./dist/server.d.ts", "import": "./dist/server.esm.js", "default": "./dist/server.esm.js" },
     "./package.json": "./package.json"
   },
   "files": ["dist", "README.md", "LICENSE", "CHANGELOG.md"],

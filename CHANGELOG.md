@@ -2,6 +2,15 @@
 
 All notable changes to the TollWall web SDK. Versions follow [semantic versioning](https://semver.org).
 
+## 0.3.0 - 2026-12-14
+
+- **New:** `@tollwall/js/server` (`/v1/server.esm.js`, `/v/0.3.0/server.esm.js`) with
+  `verifyWebhook(rawBody, header, secret, { toleranceSec = 300 })`. It verifies the
+  `Tollwall-Signature` header with WebCrypto and a constant-time compare, and returns the parsed
+  event or throws a `WebhookVerificationError` with a `code`. Runs on Node 20+, Workers, Deno and
+  Bun. Types: `WebhookEvent`, `WebhookPurchase`. Tested against the API's shared test vector.
+- No changes to the browser SDK apart from the version number.
+
 ## 0.2.0 - 2026-12-13
 
 Follows the TollWall API's security review. One breaking change: `management_url`.
