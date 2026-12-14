@@ -2,6 +2,14 @@
 
 All notable changes to the TollWall web SDK. Versions follow [semantic versioning](https://semver.org).
 
+## 0.4.0 - 2026-12-14
+
+- **New:** `Tollwall.onEvent(listener)`: every analytics event (`paywall_open`, `purchase_complete`,
+  `restore`, …, plus the new client-only `entitlements_changed`) as `{ name, properties }`, for
+  sending to your own analytics (TollWall SPEC §8.3). Returns an unsubscribe function.
+- **New:** adapters `Tollwall.clarity()` (Microsoft Clarity custom tags + event) and
+  `Tollwall.umami()` (`umami.track`); script-tag attributes `data-clarity` and `data-umami`.
+
 ## 0.3.0 - 2026-12-14
 
 - **New:** `@tollwall/js/server` (`/v1/server.esm.js`, `/v/0.3.0/server.esm.js`) with

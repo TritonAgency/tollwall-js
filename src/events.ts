@@ -16,7 +16,7 @@ export class EventQueue {
   private queue: SdkEvent[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private api: ApiClient, private userId: () => string, private signature: () => string | null = () => null) {}
+  constructor(private api: ApiClient, private userId: () => string, private signature: () => string | null = () => null, private onTrack: (ev: SdkEvent) => void = () => {}) {}
 
   track(name: string, fields: Omit<SdkEvent, 'name' | 'at'> = {}): void {
     const ev: SdkEvent = { name, at: new Date().toISOString() };
@@ -27,6 +27,7 @@ export class EventQueue {
     // Oversized params are dropped rather than the event.
     if (ev.params && bytes(ev.params) > MAX_PARAMS_BYTES) delete ev.params;
     this.queue.push(ev);
+    this.onTrack(ev);
     if (this.queue.length >= 20) void this.flush();
     else if (!this.timer) this.timer = setTimeout(() => void this.flush(), FLUSH_MS);
   }

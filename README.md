@@ -184,6 +184,34 @@ when your user signs out.
 
 Also: `Tollwall.getAppUserId()`, `Tollwall.isConfigured()`, `Tollwall.version`.
 
+## Use your own analytics
+
+`Tollwall.onEvent(listener)` hands you every analytics event the SDK sees, so you can send it to any
+tool. It returns an unsubscribe function. A listener that throws is ignored.
+
+```js
+Tollwall.onEvent(({ name, properties }) => {
+  // name: 'paywall_open', 'purchase_complete', 'entitlements_changed', …
+  // properties: { placement, paywall_id, variant_id, rule_id, product_identifier, environment, entitlements }
+  myAnalytics.track('tollwall_' + name, properties);
+});
+```
+
+Names match the server-side events: `placement_registered`, `paywall_open`, `paywall_close`,
+`paywall_decline`, `holdout`, `purchase_start`, `purchase_cancel`, `purchase_fail`,
+`purchase_complete`, `restore`, and `entitlements_changed` (the customer's active entitlements
+changed; not sent for the first load). Properties are flat and never include the user id.
+`entitlements` (comma-separated) comes with `entitlements_changed`, `purchase_complete` and `restore`.
+
+Ready-made adapters for tools already on your page (they load nothing themselves):
+
+- **Microsoft Clarity:** `Tollwall.onEvent(Tollwall.clarity())` sets each property as a custom tag
+  (`tollwall_placement`, …) and sends the custom event `tollwall_<name>`.
+- **Umami:** `Tollwall.onEvent(Tollwall.umami())` calls `umami.track('tollwall_<name>', properties)`.
+
+With the script tag, add `data-clarity` and/or `data-umami` to turn them on. As modules:
+`import { onEvent, clarity, umami } from '@tollwall/js'`.
+
 ### Errors
 
 Promises reject with a `TollwallError` (`code`, `message`, `status`); `code` is the API's error
@@ -316,13 +344,16 @@ a constructable stylesheet inside a shadow root, so `style-src` needs nothing fo
 version, use the immutable copy under `/v/<version>/` with its hash:
 
 ```html
-<script src="https://js.tollwall.com/v/0.3.0/tollwall.js"
-        integrity="sha384-0kjPqVI+aNKBTgQgv9VLXwfoy4EUMAr+jbk+p20jaq2Ps3i0O1opqxic5bBOqtgp"
+<script src="https://js.tollwall.com/v/0.4.0/tollwall.js"
+        integrity="sha384-4xzcP1JA07H2bgh3hv/XNSjmUVk6dnldjk7FYlK147s3uIoQFur7TF0orEspGNrw"
         crossorigin="anonymous" data-api-key="tw_pk_live_…" defer></script>
 ```
 
 | File | `integrity` |
 |---|---|
+| `/v/0.4.0/tollwall.js` | `sha384-4xzcP1JA07H2bgh3hv/XNSjmUVk6dnldjk7FYlK147s3uIoQFur7TF0orEspGNrw` |
+| `/v/0.4.0/tollwall.esm.js` | `sha384-NHdKXNEcLFSl1dJR9d5yzW752QLYmgD5TeS9z99SMlIQ/QIl85go8Ui8bO6pcNnn` |
+| `/v/0.4.0/server.esm.js` | `sha384-CdCXwY8sn4k+Zps/W4G3GwA/Hg1Z4F1sXthpy/mDAIxCDYYcGsraivIP8+d3LGJ5` |
 | `/v/0.3.0/tollwall.js` | `sha384-0kjPqVI+aNKBTgQgv9VLXwfoy4EUMAr+jbk+p20jaq2Ps3i0O1opqxic5bBOqtgp` |
 | `/v/0.3.0/tollwall.esm.js` | `sha384-iKTkJ/Cj7Hl7yGK37Cdv2fFkAym5u7PSfldjSS/sVh+CFDsS2xk6hzPTar/XvqcA` |
 | `/v/0.3.0/server.esm.js` | `sha384-zTCUredXFTTk2YqQDXs6fYXqutmPxPMUNAiOXbqoPMkE6yXW+50op6F9r4nM+dbb` |

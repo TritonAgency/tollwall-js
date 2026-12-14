@@ -1,9 +1,10 @@
 // The TollWall client: identity, cached config and CustomerInfo, placement registration, the
 // paywall overlay and the purchase flows.
+import type { AnalyticsEvent, AnalyticsEventName, AnalyticsListener, AnalyticsProperties } from './analytics';
 import { createApi, VERSION, type ApiClient } from './api';
 import { attachDom, type DomBinding } from './dom';
 import { evaluatePlacement } from './evaluate';
-import { EventQueue } from './events';
+import { EventQueue, type SdkEvent } from './events';
 import { createStore, type Store } from './storage';
 import { openOverlay, showVeil } from './ui';
 import {
@@ -55,6 +56,7 @@ export class TollwallClient {
   private expiryTimer: ReturnType<typeof setTimeout> | null = null;
   private presenting = false;
   private listeners: { [K in EventName]?: Listener<K>[] } = {};
+  private analytics: AnalyticsListener[] = [];
   private unbind: (() => void) | null = null;
   private dismiss: (() => void) | null = null;
 
@@ -74,7 +76,7 @@ export class TollwallClient {
     const prefix = 'tollwall:' + options.apiKey.slice(6, 19) + ':';
     this.local = createStore('localStorage', prefix);
     this.session = createStore('sessionStorage', prefix);
-    this.events = new EventQueue(this.api, () => this.userId, sig);
+    this.events = new EventQueue(this.api, () => this.userId, sig, (ev) => { if (ev.name !== 'restore') this.report(ev.name as AnalyticsEventName, ev); });
     this.config = this.local.get<Cached<SdkConfig>>('config');
 
     const anon = this.local.get<string>('anon');
@@ -200,8 +202,13 @@ export class TollwallClient {
     this.need();
     const user = this.userId;
     this.events.track('restore');
-    const res = await this.api.request<CustomerInfo>('POST', '/restore', { app_user_id: user });
-    return this.setInfo(res.data as CustomerInfo, user);
+    try {
+      const res = await this.api.request<CustomerInfo>('POST', '/restore', { app_user_id: user });
+      return this.setInfo(res.data as CustomerInfo, user);
+    } finally {
+      // Reported once the restore is done, so `entitlements` is the restored set.
+      this.report('restore', {});
+    }
   }
 
   /**
@@ -280,6 +287,27 @@ export class TollwallClient {
     const list = this.listeners[event] as Listener<K>[] | undefined;
     const i = list ? list.indexOf(fn) : -1;
     if (i >= 0) list!.splice(i, 1);
+  }
+
+  /**
+   * Bring-your-own analytics (SPEC §8.3): `listener({ name, properties })` for every analytics event
+   * (paywall_open, purchase_complete, entitlements_changed, …). Returns the unsubscribe function.
+   */
+  onEvent(listener: AnalyticsListener): () => void {
+    this.analytics.push(listener);
+    return () => { const i = this.analytics.indexOf(listener); if (i >= 0) this.analytics.splice(i, 1); };
+  }
+
+  private report(name: AnalyticsEventName, f: Partial<SdkEvent>): void {
+    if (!this.analytics.length) return;
+    const p: AnalyticsProperties = {};
+    for (const k of ['placement', 'paywall_id', 'variant_id', 'rule_id', 'product_identifier'] as const) if (typeof f[k] === 'string' && f[k]) p[k] = f[k];
+    if (this.opts) p.environment = this.opts.apiKey.startsWith('tw_pk_live_') ? 'live' : 'test';
+    if (name === 'purchase_complete' || name === 'restore' || name === 'entitlements_changed') p.entitlements = this.activeEntitlements().slice().sort().join(',');
+    const ev: AnalyticsEvent = { name, properties: p };
+    for (const fn of this.analytics.slice()) {
+      try { fn(ev); } catch (e) { try { console.error(e); } catch { /* ignore */ } }
+    }
   }
 
   /** Removes every listener, timer and piece of UI this client added. The caches stay. */
@@ -387,10 +415,12 @@ export class TollwallClient {
     };
     if (forUser !== this.userId) return info;
     const before = this.info ? JSON.stringify({ ...this.info.data, as_of: 0 }) : '';
+    const entsBefore = this.info ? this.activeEntitlements().slice().sort().join(',') : null;
     this.info = { at: Date.now(), data: info };
     this.local.set('info:' + forUser, this.info);
     this.applyInfo(true);
     if (JSON.stringify({ ...info, as_of: 0 }) !== before) this.emit('customerInfo', info);
+    if (entsBefore !== null && this.activeEntitlements().slice().sort().join(',') !== entsBefore) this.report('entitlements_changed', {});
     return info;
   }
 

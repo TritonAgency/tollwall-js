@@ -44,7 +44,7 @@ function bundleTypes() {
     .trim();
   const out = [
     `// TollWall web SDK v${version}: type declarations. https://tollwall.com/docs`,
-    strip('types'), strip('evaluate'), strip('core'), strip('index'),
+    strip('types'), strip('analytics'), strip('evaluate'), strip('core'), strip('index'),
     'export as namespace Tollwall;', '',
   ].join('\n\n');
   const server = [`// TollWall server helpers v${version} (@tollwall/js/server): type declarations. https://tollwall.com/docs/webhooks`, strip('server'), ''].join('\n\n');

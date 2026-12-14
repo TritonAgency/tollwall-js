@@ -1,11 +1,13 @@
 // @tollwall/js: the TollWall web SDK. One client per page.
 import { VERSION } from './api';
 import { TollwallClient } from './core';
+import { clarity, umami, type AnalyticsListener } from './analytics';
 import type { Attributes, ConfigureOptions, CustomerInfo, EventMap, EventName, IdentifyOptions, Params, RegisterResult } from './types';
 
 export * from './types';
 export { evaluatePlacement, bucketFor, type Evaluation, type EvaluationInput } from './evaluate';
 export { TollwallClient } from './core';
+export { clarity, umami, toolEventName, type AnalyticsEvent, type AnalyticsEventName, type AnalyticsListener, type AnalyticsProperties } from './analytics';
 
 const client = new TollwallClient();
 
@@ -53,6 +55,13 @@ export function on<K extends EventName>(event: K, fn: (payload: EventMap[K]) => 
 /** Removes a listener added with `on`. */
 export function off<K extends EventName>(event: K, fn: (payload: EventMap[K]) => void): void { client.off(event, fn); }
 
+/**
+ * Bring-your-own analytics: `listener({ name, properties })` for every analytics event (paywall_open,
+ * purchase_complete, entitlements_changed, …). Returns the unsubscribe function. Ready-made listeners:
+ * `onEvent(clarity())`, `onEvent(umami())`.
+ */
+export function onEvent(listener: AnalyticsListener): () => void { return client.onEvent(listener); }
+
 /** The current app user id (`$tw_anon:<uuid>` for anonymous visitors); empty before `configure`. */
 export function getAppUserId(): string { return client.appUserId; }
 
@@ -61,6 +70,6 @@ export function isConfigured(): boolean { return client.isConfigured; }
 
 const Tollwall = {
   version, configure, identify, setAttributes, register, getCustomerInfo, hasEntitlement, restore, getManageUrl, openManage, reset, on, off,
-  getAppUserId, isConfigured,
+  onEvent, clarity, umami, getAppUserId, isConfigured,
 };
 export default Tollwall;
