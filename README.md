@@ -48,7 +48,7 @@ Or with code:
 
 ### ES module
 
-The package is not on npm yet. Import the module build from the CDN:
+Import the module build from the CDN:
 
 ```js
 import Tollwall from 'https://js.tollwall.com/v1/tollwall.esm.js';
@@ -58,8 +58,18 @@ Tollwall.configure({ apiKey: 'tw_pk_live_…', appUserId: currentUser?.id });
 const { outcome } = await Tollwall.register('read_article', { article_index: 3 }, showArticle);
 ```
 
-Types are served next to it (`https://js.tollwall.com/v1/tollwall.d.ts`). Once published it will
-be `import Tollwall from '@tollwall/js'`, with the same API.
+Types are served next to it (`https://js.tollwall.com/v1/tollwall.d.ts`).
+
+With a bundler, from npm (the package `@tollwall/js` is published from CI on each release tag; until
+the first publish, use the CDN or [jsDelivr from GitHub](#other-cdns)):
+
+```sh
+npm install @tollwall/js
+```
+
+```js
+import Tollwall from '@tollwall/js';
+```
 
 ## Verifying webhooks (server side)
 
@@ -69,7 +79,7 @@ the endpoint's signing secret.
 
 ```js
 import { verifyWebhook, WebhookVerificationError } from 'https://js.tollwall.com/v1/server.esm.js';
-// npm, once published: import { verifyWebhook } from '@tollwall/js/server';
+// or, from npm: import { verifyWebhook } from '@tollwall/js/server';
 
 export default {
   async fetch(request, env) {
@@ -364,6 +374,21 @@ version, use the immutable copy under `/v/<version>/` with its hash:
 | `/v/0.1.0/tollwall.js` | `sha384-IMcIOfVqDQgLE9YSVnN+NT6Q36rJKwlRWTnn2TQb3PAokCvwGqKvHdFWTZfXBOvO` |
 | `/v/0.1.0/tollwall.esm.js` | `sha384-BM+bmnrXeRzuGmDgJ5LbfrTnqOLRTuQaP9VuGO9PqvOWN7c6bJYrlAH/EHeeeXTG` |
 
+### Other CDNs
+
+Every release is also served by the public CDNs, byte for byte the same files (builds are
+reproducible), so the hashes above apply to them too. Always pin an exact version there.
+
+| CDN | URL (`<v>` = version, for example `0.4.0`) | Works |
+|---|---|---|
+| jsDelivr from GitHub | `https://cdn.jsdelivr.net/gh/TritonAgency/tollwall-js@v<v>/releases/<v>/tollwall.js` | today |
+| jsDelivr from npm | `https://cdn.jsdelivr.net/npm/@tollwall/js@<v>/dist/tollwall.js` | after the first npm publish |
+| unpkg | `https://unpkg.com/@tollwall/js@<v>/dist/tollwall.js` | after the first npm publish |
+
+Replace `tollwall.js` with `tollwall.esm.js` for the module build. With a CDN, allow its host in
+`script-src` instead of `js.tollwall.com` (`https://cdn.jsdelivr.net` or `https://unpkg.com`); the
+`connect-src` and `frame-src` lines stay the same.
+
 ## What is stored in the browser
 
 `localStorage`, under keys starting with `tollwall:`: the anonymous or identified user id, the
@@ -393,6 +418,13 @@ node e2e/live.cjs    # end-to-end against the live demo (needs Playwright + Chro
 ```
 
 The hosted copy at js.tollwall.com is deployed from tagged releases.
+
+Pushing a `v*` tag also publishes `@tollwall/js` to npm (`.github/workflows/publish.yml`, with a
+provenance statement) after `npm run check`, which proves `dist/` equals `releases/<version>/`. It
+uses npm trusted publishing (OIDC) when this repo and `publish.yml` are the package's trusted
+publisher on npmjs.com, and otherwise the repo secret `NPM_TOKEN`. A version already on npm is
+skipped; the workflow can be run by hand for an existing tag. The npm package keeps the source maps,
+like `releases/`.
 
 The placement evaluator is pinned by fixtures shared across all TollWall SDKs
 (`test/fixtures/placements.json`). See [CLAUDE.md](CLAUDE.md) for the layout and the release steps.
