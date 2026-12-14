@@ -1,0 +1,10 @@
+{
+  "description": "Tollwall-Signature test vector (SPEC §8). HMAC-SHA256 over \"<timestamp>.<body>\" with the whole secret string as the key. Verify with now = timestamp (or a tolerance that covers it).",
+  "secret": "whsec_tw_testvectortestvectortestvector23",
+  "timestamp": 1797000000,
+  "body": "{\"api_version\":\"2026-12-01\",\"id\":\"evt_testvectortestvector\",\"type\":\"initial_purchase\",\"environment\":\"test\",\"created_at\":\"2026-12-12T08:00:00.000Z\",\"project_id\":\"prj_testvectortestvector\",\"app_user_id\":\"user_123\",\"aliases\":[],\"product_identifier\":\"pro_monthly\",\"entitlements\":[\"pro\"],\"store\":\"test\",\"purchase\":{\"id\":\"pur_testvectortestvector\",\"product_identifier\":\"pro_monthly\",\"store\":\"test\",\"status\":\"active\",\"period_type\":\"normal\",\"purchased_at\":\"2026-12-12T08:00:00.000Z\",\"expires_at\":\"2027-01-12T08:00:00.000Z\",\"will_renew\":true}}",
+  "signed_payload": "1797000000.{\"api_version\":\"2026-12-01\",\"id\":\"evt_testvectortestvector\",\"type\":\"initial_purchase\",\"environment\":\"test\",\"created_at\":\"2026-12-12T08:00:00.000Z\",\"project_id\":\"prj_testvectortestvector\",\"app_user_id\":\"user_123\",\"aliases\":[],\"product_identifier\":\"pro_monthly\",\"entitlements\":[\"pro\"],\"store\":\"test\",\"purchase\":{\"id\":\"pur_testvectortestvector\",\"product_identifier\":\"pro_monthly\",\"store\":\"test\",\"status\":\"active\",\"period_type\":\"normal\",\"purchased_at\":\"2026-12-12T08:00:00.000Z\",\"expires_at\":\"2027-01-12T08:00:00.000Z\",\"will_renew\":true}}",
+  "signature": "77123e1204a210c7c7fb69f79f31d74d5ec4a99932642a8fd1216781e7ce29fc",
+  "header": "t=1797000000,v1=77123e1204a210c7c7fb69f79f31d74d5ec4a99932642a8fd1216781e7ce29fc",
+  "event_id": "evt_testvectortestvector"
+}

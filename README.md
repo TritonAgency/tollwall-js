@@ -61,6 +61,38 @@ const { outcome } = await Tollwall.register('read_article', { article_index: 3 }
 Types are served next to it (`https://js.tollwall.com/v1/tollwall.d.ts`). Once published it will
 be `import Tollwall from '@tollwall/js'`, with the same API.
 
+## Verifying webhooks (server side)
+
+`@tollwall/js/server` exports `verifyWebhook` for your **server** (Node 20+, Cloudflare Workers,
+Deno, Bun; WebCrypto, constant-time compare, no dependencies). Never load it in a browser: it needs
+the endpoint's signing secret.
+
+```js
+import { verifyWebhook, WebhookVerificationError } from 'https://js.tollwall.com/v1/server.esm.js';
+// npm, once published: import { verifyWebhook } from '@tollwall/js/server';
+
+export default {
+  async fetch(request, env) {
+    const raw = await request.text(); // the raw body: verify before parsing
+    try {
+      const event = await verifyWebhook(raw, request.headers.get('Tollwall-Signature'), env.TOLLWALL_WEBHOOK_SECRET);
+      // Deduplicate on event.id (same as the Tollwall-Event-Id header): delivery is at-least-once.
+      return new Response('ok');
+    } catch (e) {
+      if (e instanceof WebhookVerificationError) return new Response(e.code, { status: 400 });
+      throw e;
+    }
+  },
+};
+```
+
+`verifyWebhook(rawBody, header, secret, { toleranceSec = 300 })` takes the body as a string,
+`ArrayBuffer` or `Uint8Array`, returns the parsed event and throws `WebhookVerificationError` with
+`code` `missing_secret`, `missing_header`, `malformed_header`, `timestamp_out_of_tolerance`,
+`signature_mismatch` or `invalid_body`. It is tested against the shared test vector of the TollWall
+API (`test/fixtures/webhook-signature.json`). Snippets for other languages:
+https://tollwall.com/docs/webhooks.
+
 ## How a placement is decided
 
 A *placement* is a named spot where a paywall might show (`read_article`, `export`). Rules for it
@@ -284,13 +316,16 @@ a constructable stylesheet inside a shadow root, so `style-src` needs nothing fo
 version, use the immutable copy under `/v/<version>/` with its hash:
 
 ```html
-<script src="https://js.tollwall.com/v/0.2.0/tollwall.js"
-        integrity="sha384-mwzKg2LR6zsmrNgZ/HjfWXIdSDqL9kTtBPXPt5jpgPGVBVDERwd5V69J5yy09Iq9"
+<script src="https://js.tollwall.com/v/0.3.0/tollwall.js"
+        integrity="sha384-0kjPqVI+aNKBTgQgv9VLXwfoy4EUMAr+jbk+p20jaq2Ps3i0O1opqxic5bBOqtgp"
         crossorigin="anonymous" data-api-key="tw_pk_live_…" defer></script>
 ```
 
 | File | `integrity` |
 |---|---|
+| `/v/0.3.0/tollwall.js` | `sha384-0kjPqVI+aNKBTgQgv9VLXwfoy4EUMAr+jbk+p20jaq2Ps3i0O1opqxic5bBOqtgp` |
+| `/v/0.3.0/tollwall.esm.js` | `sha384-iKTkJ/Cj7Hl7yGK37Cdv2fFkAym5u7PSfldjSS/sVh+CFDsS2xk6hzPTar/XvqcA` |
+| `/v/0.3.0/server.esm.js` | `sha384-zTCUredXFTTk2YqQDXs6fYXqutmPxPMUNAiOXbqoPMkE6yXW+50op6F9r4nM+dbb` |
 | `/v/0.2.0/tollwall.js` | `sha384-mwzKg2LR6zsmrNgZ/HjfWXIdSDqL9kTtBPXPt5jpgPGVBVDERwd5V69J5yy09Iq9` |
 | `/v/0.2.0/tollwall.esm.js` | `sha384-qaPxt/HMW3iJs56LdDP4EJXofAGciIJ++2vgau2Injy42bcIqoHCr2Tfu8kz2Fcm` |
 | `/v/0.1.1/tollwall.js` | `sha384-UUimFn+rKkOLQgH5Fq5zrRah/myuHV3vxWocqYo8XJIRAGJ3wv//4DhxZsrzCVZw` |
